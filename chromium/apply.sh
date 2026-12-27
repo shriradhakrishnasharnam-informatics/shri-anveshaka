@@ -68,7 +68,7 @@ cp -f "${ICON_DIR}/ic_launcher_background.xml" "${RES_BASE_DIR}/drawable/ic_laun
 cp -f "${ICON_DIR}/ic_launcher_foreground.xml" "${RES_BASE_DIR}/drawable/ic_launcher_foreground.xml"
 echo "     [ok] Installed all 4 adaptive launcher icon XMLs into ${RES_BASE_DIR}/drawable"
 
-echo "==> Configuring trilingual app_name (en, hi, sa) in res_chromium_base"
+echo "==> Configuring trilingual app_name (en in channel_constants.xml; hi/sa in res_base)"
 CHANNEL_XML="${RES_CHROMIUM_BASE_DIR}/values/channel_constants.xml"
 if [[ -f "${CHANNEL_XML}" ]]; then
   sed -i 's|>Chromium<|>Shri Anveshaka<|g' "${CHANNEL_XML}"
@@ -78,22 +78,24 @@ else
   exit 1
 fi
 
-mkdir -p "${RES_CHROMIUM_BASE_DIR}/values-hi" "${RES_CHROMIUM_BASE_DIR}/values-sa"
-cat > "${RES_CHROMIUM_BASE_DIR}/values-hi/shri_anveshaka_app_name.xml" <<'EOF'
+# Keep res_chromium_base/ free of new files (shared by two BUILD.gn targets);
+# place hi/sa overrides in res_base/ (owned solely by chrome_base_module_resources).
+mkdir -p "${RES_BASE_DIR}/values-hi" "${RES_BASE_DIR}/values-sa"
+cat > "${RES_BASE_DIR}/values-hi/shri_anveshaka_app_name.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">श्री अन्वेषक</string>
 </resources>
 EOF
 
-cat > "${RES_CHROMIUM_BASE_DIR}/values-sa/shri_anveshaka_app_name.xml" <<'EOF'
+cat > "${RES_BASE_DIR}/values-sa/shri_anveshaka_app_name.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">श्री अन्वेषकः</string>
 </resources>
 EOF
 
-echo "==> Validating icon XMLs and registering resources in their exact BUILD.gn targets"
+echo "==> Validating XMLs and registering all 4 new res_base files in chrome_base_module_resources"
 python3 - "${BUILD_GN}" "${RES_BASE_DIR}" <<'PYEOF'
 import pathlib
 import re
@@ -103,14 +105,16 @@ import xml.etree.ElementTree as ET
 build_gn = pathlib.Path(sys.argv[1])
 res_base = pathlib.Path(sys.argv[2])
 
-icon_files = [
+xml_files = [
     res_base / "drawable/ic_launcher.xml",
     res_base / "drawable/ic_launcher_round.xml",
     res_base / "drawable/ic_launcher_background.xml",
     res_base / "drawable/ic_launcher_foreground.xml",
+    res_base / "values-hi/shri_anveshaka_app_name.xml",
+    res_base / "values-sa/shri_anveshaka_app_name.xml",
 ]
 
-for f in icon_files:
+for f in xml_files:
     ET.parse(f)
 
 available_drawables = {
@@ -119,7 +123,7 @@ available_drawables = {
     if p.is_file()
 }
 
-for launcher in icon_files[:2]:
+for launcher in xml_files[:2]:
     xml_text = launcher.read_text(encoding="utf-8")
     for ref in re.findall(r"@drawable/([A-Za-z0-9_]+)", xml_text):
         if ref not in available_drawables:
@@ -132,48 +136,36 @@ if not build_gn.is_file():
     sys.exit(f"ERROR: {build_gn} not found")
 
 text = build_gn.read_text(encoding="utf-8")
+target_hdr = 'android_resources("chrome_base_module_resources")'
+anchor = '"java/res_base/drawable/ic_launcher_round.xml",'
 
-def register_after(text_buf: str, target_hdr: str, anchor: str, entries: list[str]) -> tuple[str, int]:
-    hdr_idx = text_buf.find(target_hdr)
-    if hdr_idx == -1:
-        sys.exit(f"ERROR: {target_hdr} not found in {build_gn}")
-    anchor_idx = text_buf.find(anchor, hdr_idx)
-    if anchor_idx == -1:
-        sys.exit(f"ERROR: {anchor} not found under {target_hdr} in {build_gn}")
-    line_start = text_buf.rfind("\n", 0, anchor_idx) + 1
-    indent = text_buf[line_start:anchor_idx]
-    insert_pos = anchor_idx + len(anchor)
-    to_add = [entry for entry in entries if entry not in text_buf]
-    if not to_add:
-        return text_buf, 0
+hdr_idx = text.find(target_hdr)
+if hdr_idx == -1:
+    sys.exit(f"ERROR: {target_hdr} not found in {build_gn}")
+
+anchor_idx = text.find(anchor, hdr_idx)
+if anchor_idx == -1:
+    sys.exit(f"ERROR: {anchor} not found under {target_hdr} in {build_gn}")
+
+entries = [
+    '"java/res_base/drawable/ic_launcher_background.xml",',
+    '"java/res_base/drawable/ic_launcher_foreground.xml",',
+    '"java/res_base/values-hi/shri_anveshaka_app_name.xml",',
+    '"java/res_base/values-sa/shri_anveshaka_app_name.xml",',
+]
+
+line_start = text.rfind("\n", 0, anchor_idx) + 1
+indent = text[line_start:anchor_idx]
+insert_pos = anchor_idx + len(anchor)
+
+to_add = [entry for entry in entries if entry not in text]
+if to_add:
     insertion = "".join(f"\n{indent}{entry}" for entry in to_add)
-    return text_buf[:insert_pos] + insertion + text_buf[insert_pos:], len(to_add)
-
-text, added_base = register_after(
-    text,
-    'android_resources("chrome_base_module_resources")',
-    '"java/res_base/drawable/ic_launcher_round.xml",',
-    [
-        '"java/res_base/drawable/ic_launcher_background.xml",',
-        '"java/res_base/drawable/ic_launcher_foreground.xml",',
-    ],
-)
-
-text, added_pub = register_after(
-    text,
-    'android_resources("chrome_public_apk_base_module_resources")',
-    '"java/res_chromium_base/values/channel_constants.xml",',
-    [
-        '"java/res_chromium_base/values-hi/shri_anveshaka_app_name.xml",',
-        '"java/res_chromium_base/values-sa/shri_anveshaka_app_name.xml",',
-    ],
-)
-
-build_gn.write_text(text, encoding="utf-8")
-print(
-    f"     [ok] Registered {added_base} icon drawable(s) in chrome_base_module_resources "
-    f"and {added_pub} locale string file(s) in chrome_public_apk_base_module_resources"
-)
+    text = text[:insert_pos] + insertion + text[insert_pos:]
+    build_gn.write_text(text, encoding="utf-8")
+    print(f"     [ok] Registered {len(to_add)} Shri Anveshaka resource(s) in chrome_base_module_resources")
+else:
+    print("     [skip] Shri Anveshaka resources already registered in chrome_base_module_resources")
 PYEOF
 
 echo "==> Shri Anveshaka patch application complete."
