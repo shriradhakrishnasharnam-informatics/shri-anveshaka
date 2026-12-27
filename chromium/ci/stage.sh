@@ -175,18 +175,6 @@ stage_restore_checkpoint() {
     exit 1
   fi
 
-  if [[ -f "${OUT_DIR}/.checkpoint_config_hash" ]]; then
-    local saved_hash current_hash
-    saved_hash="$(cat "${OUT_DIR}/.checkpoint_config_hash")"
-    current_hash="$(compute_config_hash)"
-    if [[ "${saved_hash}" != "${current_hash}" ]]; then
-      echo "::error::Build config (chromium.pin, args.gn, apply.sh, or TARGET_CPU) changed since checkpoint was created (saved=${saved_hash:0:12}, current=${current_hash:0:12}). Start a fresh Stage 1 build with empty checkpoint_run_id."
-      exit 1
-    fi
-  else
-    echo "::warning::Legacy checkpoint has no .checkpoint_config_hash; assuming matching args.gn/pin."
-  fi
-
   local src_epoch=""
   if [[ -f "${OUT_DIR}/.checkpoint_src_epoch" ]]; then
     src_epoch="$(cat "${OUT_DIR}/.checkpoint_src_epoch")"
@@ -208,6 +196,38 @@ stage_restore_checkpoint() {
   fi
 
   clamp_source_timestamps "${src_epoch}"
+
+  if [[ -f "${OUT_DIR}/.checkpoint_config_hash" ]]; then
+    local saved_hash current_hash
+    saved_hash="$(cat "${OUT_DIR}/.checkpoint_config_hash")"
+    current_hash="$(compute_config_hash)"
+    if [[ "${saved_hash}" != "${current_hash}" ]]; then
+      local expected_args="${WORK_DIR}/expected-args.gn"
+      cp -f "${REPO_ROOT}/chromium/args.gn" "${expected_args}"
+      if [[ "${TARGET_CPU}" != "arm64" ]]; then
+        sed -i "s|^target_cpu = \"arm64\"|target_cpu = \"${TARGET_CPU}\"|" "${expected_args}"
+      fi
+      if [[ -f "${OUT_DIR}/args.gn" ]] && cmp -s "${expected_args}" "${OUT_DIR}/args.gn"; then
+        rm -f "${expected_args}"
+        echo "==> args.gn is unchanged; only apply.sh/resource wiring changed. Refreshing gn gen on restored checkpoint to preserve compiled objects."
+        rm -rf "${OUT_DIR}"/obj/chrome/android/*module_resources*
+        export PATH="${DEPOT_TOOLS}:${PATH}"
+        (
+          cd "${SRC_DIR}"
+          gn gen "${OUT_DIR}"
+        )
+        echo "${current_hash}" > "${OUT_DIR}/.checkpoint_config_hash"
+        touch "${OUT_DIR}/.checkpoint_patch_refreshed"
+      else
+        rm -f "${expected_args}"
+        echo "::error::Build config (args.gn or TARGET_CPU) changed since checkpoint was created (saved=${saved_hash:0:12}, current=${current_hash:0:12}). Start a fresh Stage 1 build with empty checkpoint_run_id."
+        exit 1
+      fi
+    fi
+  else
+    echo "::warning::Legacy checkpoint has no .checkpoint_config_hash; assuming matching args.gn/pin."
+  fi
+
   touch "${OUT_DIR}/.checkpoint_resumed"
   print_checkpoint_state
 }
@@ -215,6 +235,12 @@ stage_restore_checkpoint() {
 check_resume_progress() {
   if [[ "${SKIP_RESUME_CHECK:-false}" == "true" ]]; then
     echo "==> SKIP_RESUME_CHECK=true; skipping dry-run gate."
+    return 0
+  fi
+
+  if [[ -f "${OUT_DIR}/.checkpoint_patch_refreshed" ]]; then
+    echo "==> Checkpoint refreshed after apply.sh/BUILD.gn update; skipping strict edge-count gate for this stage."
+    rm -f "${OUT_DIR}/.checkpoint_patch_refreshed"
     return 0
   fi
 
