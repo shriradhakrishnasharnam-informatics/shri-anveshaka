@@ -49,14 +49,29 @@ rmdir --ignore-fail-on-non-empty \
   "${RES_CHROMIUM_DIR}/values-hi" \
   "${RES_CHROMIUM_DIR}/values-sa" 2>/dev/null || true
 
-echo "==> Installing Shri Anveshaka saffron-vermilion Devanagari launcher icons into res_base"
+# Locate master SVG
+MASTER_SVG=""
+for candidate in \
+  "${ICON_DIR}/shri-anveshaka-icon.svg" \
+  "${ICON_DIR}/shri_anveshaka.svg"; do
+  if [[ -f "${candidate}" ]]; then
+    MASTER_SVG="${candidate}"
+    break
+  fi
+done
+if [[ -z "${MASTER_SVG}" ]]; then
+  echo "ERROR: Missing master SVG in ${ICON_DIR} (expected shri-anveshaka-icon.svg)" >&2
+  exit 1
+fi
+
+echo "==> Installing Shri Anveshaka adaptive vector icons into res_base"
 for required_icon in \
   ic_launcher.xml \
   ic_launcher_round.xml \
   ic_launcher_background.xml \
   ic_launcher_foreground.xml; do
   if [[ ! -f "${ICON_DIR}/${required_icon}" ]]; then
-    echo "ERROR: Required icon file missing: ${ICON_DIR}/${required_icon}" >&2
+    echo "ERROR: Required icon XML missing: ${ICON_DIR}/${required_icon}" >&2
     exit 1
   fi
 done
@@ -66,7 +81,164 @@ cp -f "${ICON_DIR}/ic_launcher.xml" "${RES_BASE_DIR}/drawable/ic_launcher.xml"
 cp -f "${ICON_DIR}/ic_launcher_round.xml" "${RES_BASE_DIR}/drawable/ic_launcher_round.xml"
 cp -f "${ICON_DIR}/ic_launcher_background.xml" "${RES_BASE_DIR}/drawable/ic_launcher_background.xml"
 cp -f "${ICON_DIR}/ic_launcher_foreground.xml" "${RES_BASE_DIR}/drawable/ic_launcher_foreground.xml"
+
+if [[ -f "${RES_CHROMIUM_BASE_DIR}/drawable/themed_app_icon.xml" ]]; then
+  cp -f "${ICON_DIR}/ic_launcher_foreground.xml" "${RES_CHROMIUM_BASE_DIR}/drawable/themed_app_icon.xml"
+fi
 echo "     [ok] Installed all 4 adaptive launcher icon XMLs into ${RES_BASE_DIR}/drawable"
+
+echo "==> Rendering $(basename "${MASTER_SVG}") across every Android, WebUI, and Chromium logo PNG"
+if ! command -v rsvg-convert >/dev/null 2>&1; then
+  sudo apt-get update -qq
+  sudo apt-get install -y --no-install-recommends librsvg2-bin fonts-noto-core
+fi
+
+python3 - "${SRC_DIR}" "${MASTER_SVG}" <<'PYEOF'
+import base64
+import pathlib
+import struct
+import subprocess
+import sys
+import tempfile
+
+src = pathlib.Path(sys.argv[1])
+svg_path = pathlib.Path(sys.argv[2])
+BG_HEX = "#2A1A12"
+GOLD_HEX = "#F0CD78"
+
+def png_size(path: pathlib.Path):
+    data = path.read_bytes()
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return struct.unpack(">II", data[16:24])
+
+def render_svg_text(svg_text: str, w: int, h: int, out_png: pathlib.Path):
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".svg", encoding="utf-8", delete=True) as tf:
+        tf.write(svg_text)
+        tf.flush()
+        subprocess.run(
+            ["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(out_png), tf.name],
+            check=True,
+        )
+
+def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
+    inner = max(1, round(min(w, h) * 0.66))
+    ox = (w - inner) / 2.0
+    oy = (h - inner) / 2.0
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp_png:
+        subprocess.run(
+            ["rsvg-convert", "-w", str(inner), "-h", str(inner), "-o", tmp_png.name, str(svg_path)],
+            check=True,
+        )
+        b64 = base64.b64encode(pathlib.Path(tmp_png.name).read_bytes()).decode("ascii")
+    wrapper = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+        f'<image x="{ox:.2f}" y="{oy:.2f}" width="{inner}" height="{inner}" '
+        f'xlink:href="data:image/png;base64,{b64}"/>'
+        f'</svg>'
+    )
+    render_svg_text(wrapper, w, h, out_png)
+
+def render_solid_bg(w: int, h: int, out_png: pathlib.Path):
+    bg_svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+        f'<rect width="{w}" height="{h}" fill="{BG_HEX}"/>'
+        f'</svg>'
+    )
+    render_svg_text(bg_svg, w, h, out_png)
+
+def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
+    icon_sz = max(1, round(h * 0.92))
+    iy = (h - icon_sz) / 2.0
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp_png:
+        subprocess.run(
+            ["rsvg-convert", "-w", str(icon_sz), "-h", str(icon_sz), "-o", tmp_png.name, str(svg_path)],
+            check=True,
+        )
+        b64 = base64.b64encode(pathlib.Path(tmp_png.name).read_bytes()).decode("ascii")
+    tx = icon_sz + max(4.0, h * 0.22)
+    avail_w = w - tx - 2.0
+    if avail_w >= h * 1.1:
+        font_sz = min(h * 0.44, avail_w / 7.8)
+        ty = h * 0.65
+        text_el = (
+            f'<text x="{tx:.1f}" y="{ty:.1f}" font-family="Noto Sans, DejaVu Sans, sans-serif" '
+            f'font-weight="600" font-size="{font_sz:.1f}" fill="{GOLD_HEX}">Shri Anveshaka</text>'
+        )
+        ix = 0.0
+    else:
+        text_el = ""
+        ix = (w - icon_sz) / 2.0
+    lockup = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+        f'<image x="{ix:.2f}" y="{iy:.2f}" width="{icon_sz}" height="{icon_sz}" '
+        f'xlink:href="data:image/png;base64,{b64}"/>'
+        f'{text_el}'
+        f'</svg>'
+    )
+    render_svg_text(lockup, w, h, out_png)
+
+bg_count = 0
+for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon_background.png"):
+    dims = png_size(png)
+    if dims:
+        render_solid_bg(dims[0], dims[1], png)
+        bg_count += 1
+
+fg_count = 0
+for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon.png"):
+    dims = png_size(png)
+    if dims:
+        render_padded_adaptive_fg(dims[0], dims[1], png)
+        fg_count += 1
+
+logo_patterns = [
+    "chrome/android/java/res_chromium_base/mipmap-*/app_icon.png",
+    "chrome/android/java/res_chromium_base/mipmap-*/ic_launcher*.png",
+    "chrome/android/java/res_chromium_base/drawable-*/*product_logo*.png",
+    "chrome/android/java/res_chromium_base/drawable-*/*app_icon*.png",
+    "chrome/android/java/res_chromium/drawable-*/fre_product_logo.png",
+    "chrome/android/java/res_chromium/drawable-*/*product_logo*.png",
+    "chrome/android/java/res_chromium/mipmap-*/*.png",
+    "chrome/app/theme/chromium/product_logo_*.png",
+    "chrome/app/theme/default_100_percent/chromium/product_logo*.png",
+    "chrome/app/theme/default_200_percent/chromium/product_logo*.png",
+    "chrome/app/theme/default_100_percent/chromium/favicon*.png",
+    "chrome/app/theme/default_200_percent/chromium/favicon*.png",
+    "components/resources/default_100_percent/chromium/product_logo*.png",
+    "components/resources/default_200_percent/chromium/product_logo*.png",
+    "components/resources/default_300_percent/chromium/product_logo*.png",
+]
+
+seen = set()
+sq_count = 0
+wide_count = 0
+for pat in logo_patterns:
+    for png in src.glob(pat):
+        if png in seen:
+            continue
+        seen.add(png)
+        dims = png_size(png)
+        if not dims or dims[0] == 0 or dims[1] == 0:
+            continue
+        w, h = dims
+        if w == h:
+            subprocess.run(
+                ["rsvg-convert", "-w", str(w), "-h", str(h), "-o", str(png), str(svg_path)],
+                check=True,
+            )
+            sq_count += 1
+        elif w > h:
+            render_wide_lockup(w, h, png)
+            wide_count += 1
+
+print(
+    f"     [ok] Rendered icons: {bg_count} adaptive bg, {fg_count} adaptive fg, "
+    f"{sq_count} square logos, {wide_count} wide lockups"
+)
+PYEOF
 
 echo "==> Configuring trilingual app_name (en in channel_constants.xml; hi/sa in res_base)"
 CHANNEL_XML="${RES_CHROMIUM_BASE_DIR}/values/channel_constants.xml"
@@ -118,11 +290,8 @@ for f in xml_files:
     ET.parse(f)
 
 available_drawables = {
-    p.stem
-    for p in (res_base / "drawable").iterdir()
-    if p.is_file()
+    p.stem for p in (res_base / "drawable").iterdir() if p.is_file()
 }
-
 for launcher in xml_files[:2]:
     xml_text = launcher.read_text(encoding="utf-8")
     for ref in re.findall(r"@drawable/([A-Za-z0-9_]+)", xml_text):
@@ -166,6 +335,34 @@ if to_add:
     print(f"     [ok] Registered {len(to_add)} Shri Anveshaka resource(s) in chrome_base_module_resources")
 else:
     print("     [skip] Shri Anveshaka resources already registered in chrome_base_module_resources")
+PYEOF
+
+echo "==> Updating in-app product name strings (Chromium -> Shri Anveshaka)"
+python3 - "${SRC_DIR}" <<'PYEOF'
+import pathlib
+import re
+import sys
+
+src = pathlib.Path(sys.argv[1])
+grd_files = [
+    src / "chrome/app/chromium_strings.grd",
+    src / "components/components_chromium_strings.grd",
+    src / "chrome/browser/ui/android/strings/android_chrome_strings.grd",
+]
+
+for grd in grd_files:
+    if not grd.is_file():
+        continue
+    text = grd.read_text(encoding="utf-8")
+    updated = re.sub(
+        r'(<message\s+name="IDS_(?:SHORT_)?PRODUCT_NAME"[^>]*>\s*)Chromium(\s*</message>)',
+        r'\1Shri Anveshaka\2',
+        text,
+    )
+    updated = updated.replace("Make Chrome default", "Make Shri Anveshaka default")
+    if updated != text:
+        grd.write_text(updated, encoding="utf-8")
+        print(f"     [ok] Updated product strings in {grd.relative_to(src)}")
 PYEOF
 
 echo "==> Shri Anveshaka patch application complete."
