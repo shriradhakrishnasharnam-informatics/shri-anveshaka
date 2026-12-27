@@ -103,8 +103,7 @@ import tempfile
 
 src = pathlib.Path(sys.argv[1])
 svg_path = pathlib.Path(sys.argv[2])
-BG_HEX = "#2A1A12"
-GOLD_HEX = "#F0CD78"
+ACCENT_HEX = "#FFA000"
 
 def png_size(path: pathlib.Path):
     data = path.read_bytes()
@@ -122,8 +121,8 @@ def render_svg_text(svg_text: str, w: int, h: int, out_png: pathlib.Path):
         )
 
 def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
-    # Fits master SVG cleanly inside Android's 66dp circular safe zone (108dp canvas).
-    inner = max(1, round(min(w, h) * 0.66))
+    # Matches ic_launcher_foreground.xml safe-zone framing (66dp inside 108dp canvas).
+    inner = max(1, round(min(w, h) * 0.68))
     ox = (w - inner) / 2.0
     oy = (h - inner) / 2.0
     with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp_png:
@@ -141,18 +140,19 @@ def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
     )
     render_svg_text(wrapper, w, h, out_png)
 
-def render_solid_bg(w: int, h: int, out_png: pathlib.Path):
+def render_gradient_bg(w: int, h: int, out_png: pathlib.Path):
     bg_svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
-        f'<rect width="{w}" height="{h}" fill="{BG_HEX}"/>'
-        f'</svg>'
+        f'<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{w}" y2="{h}">'
+        f'<stop offset="0" stop-color="#FFA000"/><stop offset="0.4" stop-color="#EF5316"/>'
+        f'<stop offset="0.75" stop-color="#C62839"/><stop offset="1" stop-color="#6E1250"/>'
+        f'</linearGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/></svg>'
     )
     render_svg_text(bg_svg, w, h, out_png)
 
 def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
-    # Wordmark-only PNGs (e.g., product_logo_name_22*.png)
     if "name" in out_png.name:
-        text_color = "#FFFFFF" if "white" in out_png.name else GOLD_HEX
+        text_color = "#FFFFFF" if "white" in out_png.name else ACCENT_HEX
         font_sz = min(h * 0.68, (w - 4.0) / 7.8)
         ty = h * 0.74
         wordmark = (
@@ -164,7 +164,6 @@ def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
         render_svg_text(wordmark, w, h, out_png)
         return
 
-    # Full banner lockups (e.g., chrome://version product_logo.png)
     icon_sz = max(1, round(h * 0.92))
     iy = (h - icon_sz) / 2.0
     with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp_png:
@@ -180,7 +179,7 @@ def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
         ty = h * 0.65
         text_el = (
             f'<text x="{tx:.1f}" y="{ty:.1f}" font-family="Noto Sans, DejaVu Sans, sans-serif" '
-            f'font-weight="600" font-size="{font_sz:.1f}" fill="{GOLD_HEX}">Shri Anveshaka</text>'
+            f'font-weight="600" font-size="{font_sz:.1f}" fill="{ACCENT_HEX}">Shri Anveshaka</text>'
         )
         ix = 0.0
     else:
@@ -196,15 +195,15 @@ def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
     )
     render_svg_text(lockup, w, h, out_png)
 
-# 1. Existing Android adaptive background PNGs
+# 1. Existing Android adaptive background PNGs (exact orange-crimson-purple gradient)
 bg_count = 0
 for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon_background.png"):
     dims = png_size(png)
     if dims:
-        render_solid_bg(dims[0], dims[1], png)
+        render_gradient_bg(dims[0], dims[1], png)
         bg_count += 1
 
-# 2. Existing Android adaptive foreground PNGs
+# 2. Existing Android adaptive foreground PNGs (safe-zone padded master SVG)
 fg_count = 0
 for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon.png"):
     dims = png_size(png)
@@ -357,19 +356,20 @@ else:
     print("     [skip] Shri Anveshaka resources already registered in chrome_base_module_resources")
 PYEOF
 
-echo "==> Updating in-app product name strings (Chromium -> Shri Anveshaka)"
+echo "==> Updating in-app product name strings and cleaning NTP Discover/Promo defaults"
 python3 - "${SRC_DIR}" <<'PYEOF'
 import pathlib
 import re
 import sys
 
 src = pathlib.Path(sys.argv[1])
+
+# 1. Replace Chromium/Chrome display strings
 grd_files = [
     src / "chrome/app/chromium_strings.grd",
     src / "components/components_chromium_strings.grd",
     src / "chrome/browser/ui/android/strings/android_chrome_strings.grd",
 ]
-
 for grd in grd_files:
     if not grd.is_file():
         continue
@@ -381,9 +381,44 @@ for grd in grd_files:
     )
     updated = updated.replace("Make Chrome default", "Make Shri Anveshaka default")
     updated = updated.replace("Make Chromium default", "Make Shri Anveshaka default")
+    updated = updated.replace("get the most out of Chrome", "get the most out of Shri Anveshaka")
     if updated != text:
         grd.write_text(updated, encoding="utf-8")
         print(f"     [ok] Updated product strings in {grd.relative_to(src)}")
+
+# 2. Disable broken Google Discover Feed by default (no Google API keys in open-source build)
+feed_patched = 0
+feed_dir = src / "components/feed"
+if feed_dir.is_dir():
+    for cc in feed_dir.rglob("*.cc"):
+        text = cc.read_text(encoding="utf-8", errors="ignore")
+        if "kEnableSnippets" not in text and "kArticlesListVisible" not in text:
+            continue
+        updated = re.sub(
+            r'(RegisterBooleanPref\s*\(\s*(?:(?:feed::)?prefs::)?k(?:EnableSnippets|ArticlesListVisible)\s*,\s*)true(\s*\))',
+            r'\1false\2',
+            text,
+        )
+        if updated != text:
+            cc.write_text(updated, encoding="utf-8")
+            print(f"     [ok] Disabled Discover default pref in {cc.relative_to(src)}")
+            feed_patched += 1
+if feed_patched == 0:
+    print("     [info] Discover pref defaults not matched; will remain toggleable on NTP.")
+
+# 3. Disable Chrome-branded Setup List / Educational Tip NTP promo card by default
+feature_list = src / "chrome/browser/flags/android/chrome_feature_list.cc"
+if feature_list.is_file():
+    text = feature_list.read_text(encoding="utf-8")
+    updated = re.sub(
+        r'(BASE_FEATURE\s*\(\s*k(?:EducationalTipModule|AndroidSetupList|SetupList)\b[^;]*?)base::FEATURE_ENABLED_BY_DEFAULT',
+        r'\1base::FEATURE_DISABLED_BY_DEFAULT',
+        text,
+        flags=re.DOTALL,
+    )
+    if updated != text:
+        feature_list.write_text(updated, encoding="utf-8")
+        print(f"     [ok] Disabled Chrome NTP promo card(s) in {feature_list.relative_to(src)}")
 PYEOF
 
 echo "==> Shri Anveshaka patch application complete."
