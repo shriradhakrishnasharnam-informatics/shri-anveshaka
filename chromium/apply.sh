@@ -96,6 +96,7 @@ fi
 python3 - "${SRC_DIR}" "${MASTER_SVG}" <<'PYEOF'
 import base64
 import pathlib
+import re
 import struct
 import subprocess
 import sys
@@ -103,6 +104,9 @@ import tempfile
 
 src = pathlib.Path(sys.argv[1])
 svg_path = pathlib.Path(sys.argv[2])
+svg_raw = svg_path.read_text(encoding="utf-8")
+# Transparent foreground variant (without circle backdrop) for layered_app_icon.png
+fg_svg_raw = re.sub(r'<circle[^>]*fill="url\(#g\)"[^>]*/>', '', svg_raw)
 ACCENT_HEX = "#FFA000"
 
 def png_size(path: pathlib.Path):
@@ -121,15 +125,12 @@ def render_svg_text(svg_text: str, w: int, h: int, out_png: pathlib.Path):
         )
 
 def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
-    # Matches ic_launcher_foreground.xml safe-zone framing (66dp inside 108dp canvas).
+    # Transparent Shri + lotus centered inside Android's 66dp circular safe zone.
     inner = max(1, round(min(w, h) * 0.68))
     ox = (w - inner) / 2.0
     oy = (h - inner) / 2.0
     with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp_png:
-        subprocess.run(
-            ["rsvg-convert", "-w", str(inner), "-h", str(inner), "-o", tmp_png.name, str(svg_path)],
-            check=True,
-        )
+        render_svg_text(fg_svg_raw, inner, inner, pathlib.Path(tmp_png.name))
         b64 = base64.b64encode(pathlib.Path(tmp_png.name).read_bytes()).decode("ascii")
     wrapper = (
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
@@ -195,7 +196,7 @@ def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
     )
     render_svg_text(lockup, w, h, out_png)
 
-# 1. Existing Android adaptive background PNGs (exact orange-crimson-purple gradient)
+# 1. Existing Android adaptive background PNGs
 bg_count = 0
 for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon_background.png"):
     dims = png_size(png)
@@ -203,7 +204,7 @@ for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_
         render_gradient_bg(dims[0], dims[1], png)
         bg_count += 1
 
-# 2. Existing Android adaptive foreground PNGs (safe-zone padded master SVG)
+# 2. Existing Android adaptive foreground PNGs
 fg_count = 0
 for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon.png"):
     dims = png_size(png)
@@ -221,14 +222,14 @@ logo_patterns = [
     "chrome/android/java/res_chromium/drawable-*/*product_logo*.png",
     "chrome/android/java/res_chromium/mipmap-*/*.png",
     "chrome/app/theme/chromium/product_logo_*.png",
-    "chrome/app/theme/default_100_percent/chromium/product_logo*.png",
-    "chrome/app/theme/default_200_percent/chromium/product_logo*.png",
-    "chrome/app/theme/default_300_percent/chromium/product_logo*.png",
+    "chrome/app/theme/default_100_percent/chromium/*logo*.png",
+    "chrome/app/theme/default_200_percent/chromium/*logo*.png",
+    "chrome/app/theme/default_300_percent/chromium/*logo*.png",
     "chrome/app/theme/default_100_percent/chromium/favicon*.png",
     "chrome/app/theme/default_200_percent/chromium/favicon*.png",
-    "components/resources/default_100_percent/chromium/product_logo*.png",
-    "components/resources/default_200_percent/chromium/product_logo*.png",
-    "components/resources/default_300_percent/chromium/product_logo*.png",
+    "components/resources/default_100_percent/chromium/*logo*.png",
+    "components/resources/default_200_percent/chromium/*logo*.png",
+    "components/resources/default_300_percent/chromium/*logo*.png",
 ]
 
 seen = set()
@@ -269,8 +270,6 @@ else
   exit 1
 fi
 
-# Keep res_chromium_base/ free of new files (shared by two BUILD.gn targets);
-# place hi/sa overrides in res_base/ (owned solely by chrome_base_module_resources).
 mkdir -p "${RES_BASE_DIR}/values-hi" "${RES_BASE_DIR}/values-sa"
 cat > "${RES_BASE_DIR}/values-hi/shri_anveshaka_app_name.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
@@ -356,7 +355,7 @@ else:
     print("     [skip] Shri Anveshaka resources already registered in chrome_base_module_resources")
 PYEOF
 
-echo "==> Updating in-app product name strings and cleaning NTP Discover/Promo defaults"
+echo "==> Updating in-app strings and disabling broken Discover Feed + Chrome NTP promo card"
 python3 - "${SRC_DIR}" <<'PYEOF'
 import pathlib
 import re
@@ -364,7 +363,7 @@ import sys
 
 src = pathlib.Path(sys.argv[1])
 
-# 1. Replace Chromium/Chrome display strings
+# 1. Product name & menu strings
 grd_files = [
     src / "chrome/app/chromium_strings.grd",
     src / "components/components_chromium_strings.grd",
@@ -386,39 +385,431 @@ for grd in grd_files:
         grd.write_text(updated, encoding="utf-8")
         print(f"     [ok] Updated product strings in {grd.relative_to(src)}")
 
-# 2. Disable broken Google Discover Feed by default (no Google API keys in open-source build)
-feed_patched = 0
+# 2. Disable Google Discover Feed defaults (self-built Chromium has no Google API keys)
 feed_dir = src / "components/feed"
 if feed_dir.is_dir():
     for cc in feed_dir.rglob("*.cc"):
         text = cc.read_text(encoding="utf-8", errors="ignore")
-        if "kEnableSnippets" not in text and "kArticlesListVisible" not in text:
-            continue
         updated = re.sub(
             r'(RegisterBooleanPref\s*\(\s*(?:(?:feed::)?prefs::)?k(?:EnableSnippets|ArticlesListVisible)\s*,\s*)true(\s*\))',
             r'\1false\2',
             text,
         )
+        updated = re.sub(
+            r'(BASE_FEATURE\s*\(\s*kFeedAblation\b[^;]*?)base::FEATURE_DISABLED_BY_DEFAULT',
+            r'\1base::FEATURE_ENABLED_BY_DEFAULT',
+            updated,
+            flags=re.DOTALL,
+        )
         if updated != text:
             cc.write_text(updated, encoding="utf-8")
-            print(f"     [ok] Disabled Discover default pref in {cc.relative_to(src)}")
-            feed_patched += 1
-if feed_patched == 0:
-    print("     [info] Discover pref defaults not matched; will remain toggleable on NTP.")
+            print(f"     [ok] Disabled Discover Feed default in {cc.relative_to(src)}")
 
-# 3. Disable Chrome-branded Setup List / Educational Tip NTP promo card by default
+# 3. Disable Chrome-branded Setup List / Educational Tip NTP promo card
 feature_list = src / "chrome/browser/flags/android/chrome_feature_list.cc"
 if feature_list.is_file():
     text = feature_list.read_text(encoding="utf-8")
     updated = re.sub(
-        r'(BASE_FEATURE\s*\(\s*k(?:EducationalTipModule|AndroidSetupList|SetupList)\b[^;]*?)base::FEATURE_ENABLED_BY_DEFAULT',
+        r'(BASE_FEATURE\s*\(\s*k(?:EducationalTipModule|AndroidSetupList|SetupList|FeedAblation)\b[^;]*?)base::FEATURE_ENABLED_BY_DEFAULT',
         r'\1base::FEATURE_DISABLED_BY_DEFAULT',
         text,
         flags=re.DOTALL,
     )
+    updated = re.sub(
+        r'(BASE_FEATURE\s*\(\s*kFeedAblation\b[^;]*?)base::FEATURE_DISABLED_BY_DEFAULT',
+        r'\1base::FEATURE_ENABLED_BY_DEFAULT',
+        updated,
+        flags=re.DOTALL,
+    )
     if updated != text:
         feature_list.write_text(updated, encoding="utf-8")
-        print(f"     [ok] Disabled Chrome NTP promo card(s) in {feature_list.relative_to(src)}")
+        print(f"     [ok] Updated NTP promo/feed defaults in {feature_list.relative_to(src)}")
+PYEOF
+
+echo "==> Wiring Shri Anveshaka DevTools Half / Side / Full Dock Bar (DevToolsActivity + Manifest)"
+python3 - "${SRC_DIR}" <<'PYEOF'
+import pathlib
+import re
+import sys
+
+src = pathlib.Path(sys.argv[1])
+devtools_java = src / "chrome/android/java/src/org/chromium/chrome/browser/devtools/DevToolsActivity.java"
+manifest_xml = src / "chrome/android/java/AndroidManifest.xml"
+
+if not devtools_java.is_file():
+    sys.exit(f"ERROR: DevToolsActivity.java not found at {devtools_java}")
+if not manifest_xml.is_file():
+    sys.exit(f"ERROR: AndroidManifest.xml not found at {manifest_xml}")
+
+# 1. Switch DevToolsActivity in AndroidManifest.xml to Chromium's existing translucent theme
+#    so the live webpage stays visible behind the upper/left half when docked.
+m_text = manifest_xml.read_text(encoding="utf-8")
+translucent_theme = None
+for candidate in (
+    "@style/Theme.Chromium.Activity.Translucent",
+    "@style/Theme.Chromium.Activity.Translucent.NoAnimations",
+):
+    if candidate in m_text:
+        translucent_theme = candidate
+        break
+
+if translucent_theme:
+    pattern = re.compile(
+        r'(<activity\b[^>]*android:name="org\.chromium\.chrome\.browser\.devtools\.DevToolsActivity"[^>]*?android:theme=")@style/Theme\.Chromium\.Activity(")',
+        re.DOTALL,
+    )
+    new_m_text, count = pattern.subn(rf'\1{translucent_theme}\2', m_text, count=1)
+    if count > 0:
+        manifest_xml.write_text(new_m_text, encoding="utf-8")
+        print(f"     [ok] Updated DevToolsActivity theme to {translucent_theme} in AndroidManifest.xml")
+    elif translucent_theme in m_text and 'DevToolsActivity' in m_text:
+        print(f"     [skip] DevToolsActivity already uses translucent theme in AndroidManifest.xml")
+else:
+    print("     [warn] No Theme.Chromium.Activity.Translucent found in AndroidManifest.xml; keeping default theme")
+
+# 2. Upgrade DevToolsActivity.java (Chromium 159 @NullMarked / NullAway compliant)
+#    with a draggable dock bar offering Half (bottom), Side (right), Full, and Close.
+java_code = """// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+// Shri Anveshaka DevTools Half / Side / Full Dock UX (AGPL-3.0-or-later)
+
+package org.chromium.chrome.browser.devtools;
+
+import static org.chromium.build.NullUtil.assumeNonNull;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.util.DisplayMetrics;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.browser.customtabs.CustomTabsIntent;
+
+import org.jni_zero.CalledByNative;
+
+import org.chromium.base.ContextUtils;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.app.metrics.LaunchCauseMetrics;
+import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
+import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.TabClosureParams;
+import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTask;
+import org.chromium.content_public.browser.WebContents;
+
+/** Activity to show DevTools frontend with Shri Anveshaka Half / Side / Full docking. */
+@NullMarked
+public class DevToolsActivity extends BaseCustomTabActivity {
+    private static final String WEB_CONTENTS_KEY =
+            "org.chromium.chrome.browser.devtools.DevTools.WebContents";
+
+    private static final int DOCK_HALF = 0;
+    private static final int DOCK_SIDE = 1;
+    private static final int DOCK_FULL = 2;
+
+    private int mDockMode = DOCK_HALF;
+    private float mSplitFraction = 0.50f;
+    private @Nullable LinearLayout mShriDockBar;
+    private @Nullable TextView mBtnHalf;
+    private @Nullable TextView mBtnSide;
+    private @Nullable TextView mBtnFull;
+
+    @CalledByNative
+    /** Launches the DevTools activity for the given DevTools frontend. */
+    static void launchDevToolsActivity(WebContents webContents) {
+        Context context = ContextUtils.getApplicationContext();
+
+        Intent intent = new Intent(context, DevToolsActivity.class);
+        intent.addFlags(
+                Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT
+                        | Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        intent.putExtra(DevToolsActivity.WEB_CONTENTS_KEY, webContents);
+
+        context.startActivity(intent);
+    }
+
+    @Override
+    protected @Nullable BrowserServicesIntentDataProvider buildIntentDataProvider(
+            Intent intent, @CustomTabsIntent.ColorScheme int colorScheme) {
+        return new DevToolsIntentDataProvider(intent);
+    }
+
+    @Override
+    protected LaunchCauseMetrics createLaunchCauseMetrics() {
+        return new LaunchCauseMetrics(this) {
+            @Override
+            public @LaunchCause int computeIntentLaunchCause() {
+                return LaunchCause.DEV_TOOLS;
+            }
+        };
+    }
+
+    @Override
+    public void finishNativeInitialization() {
+        super.finishNativeInitialization();
+
+        TabModel tabModel = getTabModelSelector().getModel(false);
+        Tab existingTab = assumeNonNull(tabModel.getCurrentTabSupplier().get());
+
+        // Attach the given DevTools frontend web contents to the browser window.
+        Intent intent = getIntent();
+        intent.setExtrasClassLoader(WebContents.class.getClassLoader());
+        WebContents webContents = intent.getParcelableExtra(WEB_CONTENTS_KEY);
+        ChromeAndroidTask task = getChromeAndroidTaskSupplier().get();
+        Profile profile = tabModel.getProfile();
+        // NOTE: If this condition is not met, this activity briefly shows up, but quickly
+        // disappears because there is no tab in the tab model after the closeTabs() call below.
+        if (webContents != null && task != null && profile != null) {
+            DevToolsWindowAndroid.attachToBrowser(
+                    webContents, task.getOrCreateNativeBrowserWindow(profile));
+        }
+
+        // Remove the existing blank page tab.
+        tabModel.getTabRemover().closeTabs(TabClosureParams.closeTab(existingTab).build(), false);
+
+        // Default to Side split in landscape, Bottom Half in portrait so the webpage stays visible.
+        Configuration cfg = getResources().getConfiguration();
+        mDockMode = (cfg.orientation == Configuration.ORIENTATION_LANDSCAPE)
+                ? DOCK_SIDE
+                : DOCK_HALF;
+        attachShriDockBar();
+        applyShriDockMode();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (mDockMode != DOCK_FULL) {
+            mDockMode = (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
+                    ? DOCK_SIDE
+                    : DOCK_HALF;
+        }
+        applyShriDockMode();
+    }
+
+    private int dpToPx(int dp) {
+        return Math.round(
+                TypedValue.applyDimension(
+                        TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics()));
+    }
+
+    private void getScreenSize(int[] outSize) {
+        WindowManager wm = getWindowManager();
+        if (wm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Rect bounds = wm.getMaximumWindowMetrics().getBounds();
+            outSize[0] = bounds.width();
+            outSize[1] = bounds.height();
+            return;
+        }
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        outSize[0] = dm.widthPixels;
+        outSize[1] = dm.heightPixels;
+    }
+
+    private void attachShriDockBar() {
+        if (mShriDockBar != null) return;
+        View root = findViewById(android.R.id.content);
+        if (!(root instanceof FrameLayout)) return;
+        FrameLayout content = (FrameLayout) root;
+
+        int barHeightPx = dpToPx(38);
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View child = content.getChildAt(i);
+            if (child == null) continue;
+            ViewGroup.LayoutParams lp = child.getLayoutParams();
+            if (lp instanceof ViewGroup.MarginLayoutParams) {
+                ((ViewGroup.MarginLayoutParams) lp).topMargin += barHeightPx;
+                child.setLayoutParams(lp);
+            }
+        }
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundColor(Color.parseColor("#211915"));
+
+        // Saffron-gold top divider separating the live webpage from DevTools.
+        View accentLine = new View(this);
+        accentLine.setBackgroundColor(Color.parseColor("#FFA000"));
+        container.addView(
+                accentLine,
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(2)));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dpToPx(10), 0, dpToPx(8), 0);
+
+        TextView dragHandle = new TextView(this);
+        dragHandle.setText("≡  Shri DevTools");
+        dragHandle.setTextColor(Color.parseColor("#FFF8E1"));
+        dragHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        dragHandle.setGravity(Gravity.CENTER_VERTICAL);
+        dragHandle.setOnTouchListener(
+                (v, event) -> {
+                    int action = event.getActionMasked();
+                    if (action == MotionEvent.ACTION_MOVE && mDockMode != DOCK_FULL) {
+                        int[] size = new int[2];
+                        getScreenSize(size);
+                        if (mDockMode == DOCK_HALF && size[1] > 0) {
+                            float frac = (size[1] - event.getRawY()) / (float) size[1];
+                            mSplitFraction = Math.max(0.28f, Math.min(0.88f, frac));
+                            applyShriDockMode();
+                        } else if (mDockMode == DOCK_SIDE && size[0] > 0) {
+                            float frac = (size[0] - event.getRawX()) / (float) size[0];
+                            mSplitFraction = Math.max(0.30f, Math.min(0.85f, frac));
+                            applyShriDockMode();
+                        }
+                        return true;
+                    } else if (action == MotionEvent.ACTION_UP) {
+                        v.performClick();
+                        return true;
+                    }
+                    return action == MotionEvent.ACTION_DOWN;
+                });
+        LinearLayout.LayoutParams titleLp =
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
+        row.addView(dragHandle, titleLp);
+
+        mBtnHalf =
+                createDockPill(
+                        "Half",
+                        v -> {
+                            mDockMode = DOCK_HALF;
+                            mSplitFraction = 0.50f;
+                            applyShriDockMode();
+                        });
+        mBtnSide =
+                createDockPill(
+                        "Side",
+                        v -> {
+                            mDockMode = DOCK_SIDE;
+                            mSplitFraction = 0.50f;
+                            applyShriDockMode();
+                        });
+        mBtnFull =
+                createDockPill(
+                        "Full",
+                        v -> {
+                            mDockMode = DOCK_FULL;
+                            applyShriDockMode();
+                        });
+        TextView btnClose = createDockPill("✕", v -> finish());
+
+        row.addView(mBtnHalf);
+        row.addView(mBtnSide);
+        row.addView(mBtnFull);
+        row.addView(btnClose);
+
+        container.addView(
+                row,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, barHeightPx - dpToPx(2)));
+
+        FrameLayout.LayoutParams barLp =
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, barHeightPx, Gravity.TOP);
+        content.addView(container, barLp);
+        mShriDockBar = container;
+        updateDockButtonStyles();
+    }
+
+    private TextView createDockPill(String label, View.OnClickListener listener) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(dpToPx(9), dpToPx(4), dpToPx(9), dpToPx(4));
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginStart(dpToPx(5));
+        tv.setLayoutParams(lp);
+        tv.setOnClickListener(listener);
+        stylePill(tv, false);
+        return tv;
+    }
+
+    private void stylePill(@Nullable TextView tv, boolean active) {
+        if (tv == null) return;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dpToPx(12));
+        bg.setColor(Color.parseColor(active ? "#EF5316" : "#3A2C25"));
+        tv.setBackground(bg);
+        tv.setTextColor(Color.parseColor(active ? "#FFFFFF" : "#F5E6D3"));
+    }
+
+    private void updateDockButtonStyles() {
+        stylePill(mBtnHalf, mDockMode == DOCK_HALF);
+        stylePill(mBtnSide, mDockMode == DOCK_SIDE);
+        stylePill(mBtnFull, mDockMode == DOCK_FULL);
+    }
+
+    private void applyShriDockMode() {
+        Window window = getWindow();
+        if (window == null) return;
+        WindowManager.LayoutParams lp = window.getAttributes();
+        if (lp == null) return;
+
+        if (isInMultiWindowMode()) {
+            lp.width = WindowManager.LayoutParams.MATCH_PARENT;
+            lp.height = WindowManager.LayoutParams.MATCH_PARENT;
+            lp.gravity = Gravity.TOP | Gravity.START;
+            window.setAttributes(lp);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+            updateDockButtonStyles();
+            return;
+        }
+
+        int[] size = new int[2];
+        getScreenSize(size);
+        lp.x = 0;
+        lp.y = 0;
+
+        if (mDockMode == DOCK_HALF) {
+            lp.width = WindowManager.LayoutParams.MATCH_PARENT;
+            lp.height = Math.max(dpToPx(220), Math.round(size[1] * mSplitFraction));
+            lp.gravity = Gravity.BOTTOM | Gravity.START;
+            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        } else if (mDockMode == DOCK_SIDE) {
+            lp.width = Math.max(dpToPx(280), Math.round(size[0] * mSplitFraction));
+            lp.height = WindowManager.LayoutParams.MATCH_PARENT;
+            lp.gravity = Gravity.TOP | Gravity.END;
+            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        } else {
+            lp.width = WindowManager.LayoutParams.MATCH_PARENT;
+            lp.height = WindowManager.LayoutParams.MATCH_PARENT;
+            lp.gravity = Gravity.TOP | Gravity.START;
+            window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+        }
+
+        window.setAttributes(lp);
+        updateDockButtonStyles();
+    }
+}
+"""
+
+devtools_java.write_text(java_code, encoding="utf-8")
+print("     [ok] Patched DevToolsActivity.java with Shri DevTools Half / Side / Full dock bar")
 PYEOF
 
 echo "==> Shri Anveshaka patch application complete."
