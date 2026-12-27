@@ -122,6 +122,7 @@ def render_svg_text(svg_text: str, w: int, h: int, out_png: pathlib.Path):
         )
 
 def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
+    # Fits master SVG cleanly inside Android's 66dp circular safe zone (108dp canvas).
     inner = max(1, round(min(w, h) * 0.66))
     ox = (w - inner) / 2.0
     oy = (h - inner) / 2.0
@@ -135,7 +136,7 @@ def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
         f'width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
         f'<image x="{ox:.2f}" y="{oy:.2f}" width="{inner}" height="{inner}" '
-        f'xlink:href="data:image/png;base64,{b64}"/>'
+        f'href="data:image/png;base64,{b64}" xlink:href="data:image/png;base64,{b64}"/>'
         f'</svg>'
     )
     render_svg_text(wrapper, w, h, out_png)
@@ -149,6 +150,21 @@ def render_solid_bg(w: int, h: int, out_png: pathlib.Path):
     render_svg_text(bg_svg, w, h, out_png)
 
 def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
+    # Wordmark-only PNGs (e.g., product_logo_name_22*.png)
+    if "name" in out_png.name:
+        text_color = "#FFFFFF" if "white" in out_png.name else GOLD_HEX
+        font_sz = min(h * 0.68, (w - 4.0) / 7.8)
+        ty = h * 0.74
+        wordmark = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'<text x="2" y="{ty:.1f}" font-family="Noto Sans, DejaVu Sans, sans-serif" '
+            f'font-weight="600" font-size="{font_sz:.1f}" fill="{text_color}">Shri Anveshaka</text>'
+            f'</svg>'
+        )
+        render_svg_text(wordmark, w, h, out_png)
+        return
+
+    # Full banner lockups (e.g., chrome://version product_logo.png)
     icon_sz = max(1, round(h * 0.92))
     iy = (h - icon_sz) / 2.0
     with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp_png:
@@ -174,12 +190,13 @@ def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
         f'width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
         f'<image x="{ix:.2f}" y="{iy:.2f}" width="{icon_sz}" height="{icon_sz}" '
-        f'xlink:href="data:image/png;base64,{b64}"/>'
+        f'href="data:image/png;base64,{b64}" xlink:href="data:image/png;base64,{b64}"/>'
         f'{text_el}'
         f'</svg>'
     )
     render_svg_text(lockup, w, h, out_png)
 
+# 1. Existing Android adaptive background PNGs
 bg_count = 0
 for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon_background.png"):
     dims = png_size(png)
@@ -187,6 +204,7 @@ for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_
         render_solid_bg(dims[0], dims[1], png)
         bg_count += 1
 
+# 2. Existing Android adaptive foreground PNGs
 fg_count = 0
 for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon.png"):
     dims = png_size(png)
@@ -194,6 +212,7 @@ for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_
         render_padded_adaptive_fg(dims[0], dims[1], png)
         fg_count += 1
 
+# 3. All remaining existing Android, Settings, Version, and WebUI Chromium logo PNGs
 logo_patterns = [
     "chrome/android/java/res_chromium_base/mipmap-*/app_icon.png",
     "chrome/android/java/res_chromium_base/mipmap-*/ic_launcher*.png",
@@ -205,6 +224,7 @@ logo_patterns = [
     "chrome/app/theme/chromium/product_logo_*.png",
     "chrome/app/theme/default_100_percent/chromium/product_logo*.png",
     "chrome/app/theme/default_200_percent/chromium/product_logo*.png",
+    "chrome/app/theme/default_300_percent/chromium/product_logo*.png",
     "chrome/app/theme/default_100_percent/chromium/favicon*.png",
     "chrome/app/theme/default_200_percent/chromium/favicon*.png",
     "components/resources/default_100_percent/chromium/product_logo*.png",
@@ -360,6 +380,7 @@ for grd in grd_files:
         text,
     )
     updated = updated.replace("Make Chrome default", "Make Shri Anveshaka default")
+    updated = updated.replace("Make Chromium default", "Make Shri Anveshaka default")
     if updated != text:
         grd.write_text(updated, encoding="utf-8")
         print(f"     [ok] Updated product strings in {grd.relative_to(src)}")
