@@ -405,12 +405,12 @@ if feed_dir.is_dir():
             cc.write_text(updated, encoding="utf-8")
             print(f"     [ok] Disabled Discover Feed default in {cc.relative_to(src)}")
 
-# 3. Disable Chrome-branded Setup List / Educational Tip NTP promo card
+# 3. Disable Chrome-branded Setup List / Educational Tip NTP promo card and enable FeedAblation
 feature_list = src / "chrome/browser/flags/android/chrome_feature_list.cc"
 if feature_list.is_file():
     text = feature_list.read_text(encoding="utf-8")
     updated = re.sub(
-        r'(BASE_FEATURE\s*\(\s*k(?:EducationalTipModule|AndroidSetupList|SetupList|FeedAblation)\b[^;]*?)base::FEATURE_ENABLED_BY_DEFAULT',
+        r'(BASE_FEATURE\s*\(\s*k(?:EducationalTipModule|AndroidSetupList|SetupList)\b[^;]*?)base::FEATURE_ENABLED_BY_DEFAULT',
         r'\1base::FEATURE_DISABLED_BY_DEFAULT',
         text,
         flags=re.DOTALL,
@@ -463,7 +463,7 @@ if translucent_theme:
         manifest_xml.write_text(new_m_text, encoding="utf-8")
         print(f"     [ok] Updated DevToolsActivity theme to {translucent_theme} in AndroidManifest.xml")
     elif translucent_theme in m_text and 'DevToolsActivity' in m_text:
-        print(f"     [skip] DevToolsActivity already uses translucent theme in AndroidManifest.xml")
+        print("     [skip] DevToolsActivity already uses translucent theme in AndroidManifest.xml")
 else:
     print("     [warn] No Theme.Chromium.Activity.Translucent found in AndroidManifest.xml; keeping default theme")
 
@@ -688,7 +688,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f);
         row.addView(dragHandle, titleLp);
 
-        mBtnHalf =
+        TextView btnHalf =
                 createDockPill(
                         "Half",
                         v -> {
@@ -696,7 +696,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                             mSplitFraction = 0.50f;
                             applyShriDockMode();
                         });
-        mBtnSide =
+        TextView btnSide =
                 createDockPill(
                         "Side",
                         v -> {
@@ -704,7 +704,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                             mSplitFraction = 0.50f;
                             applyShriDockMode();
                         });
-        mBtnFull =
+        TextView btnFull =
                 createDockPill(
                         "Full",
                         v -> {
@@ -713,9 +713,13 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                         });
         TextView btnClose = createDockPill("✕", v -> finish());
 
-        row.addView(mBtnHalf);
-        row.addView(mBtnSide);
-        row.addView(mBtnFull);
+        mBtnHalf = btnHalf;
+        mBtnSide = btnSide;
+        mBtnFull = btnFull;
+
+        row.addView(btnHalf);
+        row.addView(btnSide);
+        row.addView(btnFull);
         row.addView(btnClose);
 
         container.addView(
