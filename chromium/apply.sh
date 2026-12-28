@@ -15,7 +15,7 @@ if [[ ! -d "${SRC_DIR}" ]]; then
   exit 1
 fi
 
-echo "==> Applying Shri Anveshaka patch series to ${SRC_DIR}"
+echo "==> Applying Shriradhakrishna Anveshaka patch series to ${SRC_DIR}"
 shopt -s nullglob
 PATCHES=("${PATCH_DIR}"/*.patch)
 if [[ ${#PATCHES[@]} -eq 0 ]]; then
@@ -40,7 +40,6 @@ RES_CHROMIUM_BASE_DIR="${SRC_DIR}/chrome/android/java/res_chromium_base"
 BUILD_GN="${SRC_DIR}/chrome/android/BUILD.gn"
 
 # Remove unlisted shri_branding.xml files from res_chromium/ created by patch 01
-# so prepare_resources.py never rejects them as unlisted sources or duplicate app_name.
 rm -f \
   "${RES_CHROMIUM_DIR}/values/shri_branding.xml" \
   "${RES_CHROMIUM_DIR}/values-hi/shri_branding.xml" \
@@ -64,7 +63,7 @@ if [[ -z "${MASTER_SVG}" ]]; then
   exit 1
 fi
 
-echo "==> Installing Shri Anveshaka adaptive vector icons into res_base"
+echo "==> Installing adaptive vector icons into res_base"
 for required_icon in \
   ic_launcher.xml \
   ic_launcher_round.xml \
@@ -87,7 +86,7 @@ if [[ -f "${RES_CHROMIUM_BASE_DIR}/drawable/themed_app_icon.xml" ]]; then
 fi
 echo "     [ok] Installed all 4 adaptive launcher icon XMLs into ${RES_BASE_DIR}/drawable"
 
-echo "==> Rendering $(basename "${MASTER_SVG}") across every Android, WebUI, and Chromium logo PNG"
+echo "==> Rendering $(basename "${MASTER_SVG}") across every Android, FRE, Omnibox, WebUI, and Chromium logo"
 if ! command -v rsvg-convert >/dev/null 2>&1; then
   sudo apt-get update -qq
   sudo apt-get install -y --no-install-recommends librsvg2-bin fonts-noto-core
@@ -105,7 +104,6 @@ import tempfile
 src = pathlib.Path(sys.argv[1])
 svg_path = pathlib.Path(sys.argv[2])
 svg_raw = svg_path.read_text(encoding="utf-8")
-# Transparent foreground variant (without circle backdrop) for layered_app_icon.png
 fg_svg_raw = re.sub(r'<circle[^>]*fill="url\(#g\)"[^>]*/>', '', svg_raw)
 ACCENT_HEX = "#FFA000"
 
@@ -125,7 +123,6 @@ def render_svg_text(svg_text: str, w: int, h: int, out_png: pathlib.Path):
         )
 
 def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
-    # Transparent Shri + lotus centered inside Android's 66dp circular safe zone.
     inner = max(1, round(min(w, h) * 0.68))
     ox = (w - inner) / 2.0
     oy = (h - inner) / 2.0
@@ -152,14 +149,15 @@ def render_gradient_bg(w: int, h: int, out_png: pathlib.Path):
     render_svg_text(bg_svg, w, h, out_png)
 
 def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
+    label = "Shriradhakrishna Anveshaka" if w >= h * 5.2 else "Shri Anveshaka"
     if "name" in out_png.name:
         text_color = "#FFFFFF" if "white" in out_png.name else ACCENT_HEX
-        font_sz = min(h * 0.68, (w - 4.0) / 7.8)
+        font_sz = min(h * 0.64, (w - 4.0) / max(7.5, len(label) * 0.56))
         ty = h * 0.74
         wordmark = (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
             f'<text x="2" y="{ty:.1f}" font-family="Noto Sans, DejaVu Sans, sans-serif" '
-            f'font-weight="600" font-size="{font_sz:.1f}" fill="{text_color}">Shri Anveshaka</text>'
+            f'font-weight="600" font-size="{font_sz:.1f}" fill="{text_color}">{label}</text>'
             f'</svg>'
         )
         render_svg_text(wordmark, w, h, out_png)
@@ -176,11 +174,11 @@ def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
     tx = icon_sz + max(4.0, h * 0.22)
     avail_w = w - tx - 2.0
     if avail_w >= h * 1.1:
-        font_sz = min(h * 0.44, avail_w / 7.8)
+        font_sz = min(h * 0.42, avail_w / max(7.5, len(label) * 0.56))
         ty = h * 0.65
         text_el = (
             f'<text x="{tx:.1f}" y="{ty:.1f}" font-family="Noto Sans, DejaVu Sans, sans-serif" '
-            f'font-weight="600" font-size="{font_sz:.1f}" fill="{ACCENT_HEX}">Shri Anveshaka</text>'
+            f'font-weight="600" font-size="{font_sz:.1f}" fill="{ACCENT_HEX}">{label}</text>'
         )
         ix = 0.0
     else:
@@ -196,48 +194,60 @@ def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
     )
     render_svg_text(lockup, w, h, out_png)
 
-# 1. Existing Android adaptive background PNGs
+# 1. Existing Android adaptive background & foreground PNGs
 bg_count = 0
-for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon_background.png"):
+for png in src.glob("chrome/android/java/res_chromium*/mipmap-*/layered_app_icon_background.png"):
     dims = png_size(png)
     if dims:
         render_gradient_bg(dims[0], dims[1], png)
         bg_count += 1
 
-# 2. Existing Android adaptive foreground PNGs
 fg_count = 0
-for png in src.glob("chrome/android/java/res_chromium_base/mipmap-*/layered_app_icon.png"):
+for png in src.glob("chrome/android/java/res_chromium*/mipmap-*/layered_app_icon.png"):
     dims = png_size(png)
     if dims:
         render_padded_adaptive_fg(dims[0], dims[1], png)
         fg_count += 1
 
-# 3. All remaining existing Android, Settings, Version, and WebUI Chromium logo PNGs
-logo_patterns = [
-    "chrome/android/java/res_chromium_base/mipmap-*/app_icon.png",
-    "chrome/android/java/res_chromium_base/mipmap-*/ic_launcher*.png",
-    "chrome/android/java/res_chromium_base/drawable-*/*product_logo*.png",
-    "chrome/android/java/res_chromium_base/drawable-*/*app_icon*.png",
-    "chrome/android/java/res_chromium/drawable-*/fre_product_logo.png",
-    "chrome/android/java/res_chromium/drawable-*/*product_logo*.png",
-    "chrome/android/java/res_chromium/mipmap-*/*.png",
-    "chrome/app/theme/chromium/product_logo_*.png",
-    "chrome/app/theme/default_100_percent/chromium/*logo*.png",
-    "chrome/app/theme/default_200_percent/chromium/*logo*.png",
-    "chrome/app/theme/default_300_percent/chromium/*logo*.png",
-    "chrome/app/theme/default_100_percent/chromium/favicon*.png",
-    "chrome/app/theme/default_200_percent/chromium/favicon*.png",
-    "components/resources/default_100_percent/chromium/*logo*.png",
-    "components/resources/default_200_percent/chromium/*logo*.png",
-    "components/resources/default_300_percent/chromium/*logo*.png",
+# 2. Comprehensive recursive replacement of ALL Chromium/Chrome brand PNGs
+#    (catches FRE fre_product_logo.png, omnibox chromelogo16.png, chrome://version favicon, etc.)
+brand_re = re.compile(
+    r'^(?:fre_product_logo|chromelogo\d*|chrome_logo.*|chromium_logo.*|'
+    r'chrome_sync_logo.*|product_logo.*|app_icon.*|ic_launcher.*|'
+    r'favicon.*|ic_chrome(?:_logo)?|logo_avatar.*)\.png$',
+    re.IGNORECASE,
+)
+
+search_roots = [
+    src / "chrome/android/java/res_chromium",
+    src / "chrome/android/java/res_chromium_base",
+    src / "chrome/android/java/res_base",
+    src / "chrome/browser/ui/android",
+    src / "chrome/app/theme/chromium",
+    src / "chrome/app/theme/default_100_percent/chromium",
+    src / "chrome/app/theme/default_200_percent/chromium",
+    src / "chrome/app/theme/default_300_percent/chromium",
+    src / "components/resources/default_100_percent/chromium",
+    src / "components/resources/default_200_percent/chromium",
+    src / "components/resources/default_300_percent/chromium",
+    src / "components/browser_ui",
 ]
 
 seen = set()
 sq_count = 0
 wide_count = 0
-for pat in logo_patterns:
-    for png in src.glob(pat):
+for root in search_roots:
+    if not root.is_dir():
+        continue
+    for png in root.rglob("*.png"):
         if png in seen:
+            continue
+        if png.name in ("layered_app_icon.png", "layered_app_icon_background.png"):
+            continue
+        rel_str = str(png.relative_to(src))
+        if "/test/" in rel_str or "/javatests/" in rel_str or "/google_chrome/" in rel_str:
+            continue
+        if not brand_re.match(png.name):
             continue
         seen.add(png)
         dims = png_size(png)
@@ -260,7 +270,7 @@ print(
 )
 PYEOF
 
-echo "==> Configuring trilingual app_name (en in channel_constants.xml; hi/sa in res_base)"
+echo "==> Configuring trilingual Android launcher icon name (Shri Anveshaka / श्री अन्वेषक / श्री अन्वेषकः)"
 CHANNEL_XML="${RES_CHROMIUM_BASE_DIR}/values/channel_constants.xml"
 if [[ -f "${CHANNEL_XML}" ]]; then
   sed -i 's|>Chromium<|>Shri Anveshaka<|g' "${CHANNEL_XML}"
@@ -350,42 +360,94 @@ if to_add:
     insertion = "".join(f"\n{indent}{entry}" for entry in to_add)
     text = text[:insert_pos] + insertion + text[insert_pos:]
     build_gn.write_text(text, encoding="utf-8")
-    print(f"     [ok] Registered {len(to_add)} Shri Anveshaka resource(s) in chrome_base_module_resources")
+    print(f"     [ok] Registered {len(to_add)} resource(s) in chrome_base_module_resources")
 else:
-    print("     [skip] Shri Anveshaka resources already registered in chrome_base_module_resources")
+    print("     [skip] Resources already registered in chrome_base_module_resources")
 PYEOF
 
-echo "==> Updating in-app strings and disabling broken Discover Feed + Chrome NTP promo card"
+echo "==> Rebranding in-app strings (About, Version, FRE, Legal) and disabling Discover Feed"
 python3 - "${SRC_DIR}" <<'PYEOF'
 import pathlib
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 src = pathlib.Path(sys.argv[1])
 
-# 1. Product name & menu strings
-grd_files = [
-    src / "chrome/app/chromium_strings.grd",
-    src / "components/components_chromium_strings.grd",
-    src / "chrome/browser/ui/android/strings/android_chrome_strings.grd",
-]
-for grd in grd_files:
-    if not grd.is_file():
-        continue
-    text = grd.read_text(encoding="utf-8")
-    updated = re.sub(
-        r'(<message\s+name="IDS_(?:SHORT_)?PRODUCT_NAME"[^>]*>\s*)Chromium(\s*</message>)',
-        r'\1Shri Anveshaka\2',
-        text,
-    )
-    updated = updated.replace("Make Chrome default", "Make Shri Anveshaka default")
-    updated = updated.replace("Make Chromium default", "Make Shri Anveshaka default")
-    updated = updated.replace("get the most out of Chrome", "get the most out of Shri Anveshaka")
-    if updated != text:
-        grd.write_text(updated, encoding="utf-8")
-        print(f"     [ok] Updated product strings in {grd.relative_to(src)}")
+def patch_text_outside_tags(body: str, pairs):
+    # Splits on XML tags so <ph ...> placeholders and attributes are never modified.
+    parts = re.split(r'(<[^>]+>)', body)
+    for i in range(0, len(parts), 2):
+        seg = parts[i]
+        for old, new in pairs:
+            seg = seg.replace(old, new)
+        parts[i] = seg
+    return "".join(parts)
 
-# 2. Disable Google Discover Feed defaults (self-built Chromium has no Google API keys)
+def patch_grd(path: pathlib.Path, pairs, exact_messages=None):
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+
+    def repl_msg(m):
+        open_tag, msg_name, body, close_tag = m.group(1), m.group(2), m.group(3), m.group(4)
+        if exact_messages and msg_name in exact_messages:
+            return f"{open_tag}{exact_messages[msg_name]}{close_tag}"
+        return f"{open_tag}{patch_text_outside_tags(body, pairs)}{close_tag}"
+
+    updated = re.sub(
+        r'(<message\b[^>]*\bname="([^"]+)"[^>]*>)(.*?)(</message>)',
+        repl_msg,
+        text,
+        flags=re.DOTALL,
+    )
+    if updated != text:
+        # Validate XML before saving so grit never fails later in Stage 3
+        ET.fromstring(updated)
+        path.write_text(updated, encoding="utf-8")
+        print(f"     [ok] Rebranded & XML-validated {path.relative_to(src)}")
+
+# 1. chromium_strings.grd & components_chromium_strings.grd
+chromium_exact = {
+    "IDS_PRODUCT_NAME": "Shriradhakrishna Anveshaka",
+    "IDS_SHORT_PRODUCT_NAME": "Shri Anveshaka",
+    "IDS_ABOUT_VERSION_COMPANY_NAME": "Shriradhakrishnasharnam Informatics",
+    "IDS_ABOUT_VERSION_COPYRIGHT": (
+        'Copyright <ph name="YEAR">$1<ex>2026</ex></ph> '
+        'Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium.'
+    ),
+}
+chromium_pairs = [
+    ("About Chromium", "About Shriradhakrishna Anveshaka"),
+    ("About Chrome", "About Shriradhakrishna Anveshaka"),
+    ("The Chromium Authors. All rights reserved.", "Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium."),
+    ("The Chromium Authors", "Shriradhakrishnasharnam Informatics"),
+    ("Google LLC. All rights reserved.", "Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium."),
+    ("Make Chromium default", "Make Shri Anveshaka default"),
+    ("Make Chrome default", "Make Shri Anveshaka default"),
+    ("get the most out of Chrome", "get the most out of Shriradhakrishna Anveshaka"),
+    ("get the most out of Chromium", "get the most out of Shriradhakrishna Anveshaka"),
+]
+patch_grd(src / "chrome/app/chromium_strings.grd", chromium_pairs, chromium_exact)
+patch_grd(src / "components/components_chromium_strings.grd", chromium_pairs, chromium_exact)
+
+# 2. android_chrome_strings.grd (About Chrome, Legal copyright, FRE "Take Chrome with you")
+android_pairs = [
+    ("About Chrome", "About Shriradhakrishna Anveshaka"),
+    ("About Chromium", "About Shriradhakrishna Anveshaka"),
+    ("Take Chrome with you", "Welcome to Shriradhakrishna Anveshaka"),
+    ("Take Chromium with you", "Welcome to Shriradhakrishna Anveshaka"),
+    ("Welcome to Chrome", "Welcome to Shriradhakrishna Anveshaka"),
+    ("Chrome sends usage and crash data to Google.", "Shriradhakrishna Anveshaka keeps your browsing local and private."),
+    ("Google LLC. All rights reserved.", "Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium."),
+    ("Make Chrome default", "Make Shri Anveshaka default"),
+    ("Make Chromium default", "Make Shri Anveshaka default"),
+    ("get the most out of Chrome", "get the most out of Shriradhakrishna Anveshaka"),
+    ("Sign in to Chrome", "Sign in to Shriradhakrishna Anveshaka"),
+]
+patch_grd(src / "chrome/browser/ui/android/strings/android_chrome_strings.grd", android_pairs)
+
+# 3. Disable Google Discover Feed defaults (self-built Chromium has no Google API keys)
 feed_dir = src / "components/feed"
 if feed_dir.is_dir():
     for cc in feed_dir.rglob("*.cc"):
@@ -405,7 +467,7 @@ if feed_dir.is_dir():
             cc.write_text(updated, encoding="utf-8")
             print(f"     [ok] Disabled Discover Feed default in {cc.relative_to(src)}")
 
-# 3. Disable Chrome-branded Setup List / Educational Tip NTP promo card and enable FeedAblation
+# 4. Disable Chrome-branded Setup List / Educational Tip NTP promo card and enable FeedAblation
 feature_list = src / "chrome/browser/flags/android/chrome_feature_list.cc"
 if feature_list.is_file():
     text = feature_list.read_text(encoding="utf-8")
@@ -426,7 +488,7 @@ if feature_list.is_file():
         print(f"     [ok] Updated NTP promo/feed defaults in {feature_list.relative_to(src)}")
 PYEOF
 
-echo "==> Wiring Shri Anveshaka DevTools Half / Side / Full Dock Bar (DevToolsActivity + Manifest)"
+echo "==> Wiring Translucent Shri DevTools Half / Side / Full Dock Bar (DevToolsActivity + Manifest)"
 python3 - "${SRC_DIR}" <<'PYEOF'
 import pathlib
 import re
@@ -441,11 +503,13 @@ if not devtools_java.is_file():
 if not manifest_xml.is_file():
     sys.exit(f"ERROR: AndroidManifest.xml not found at {manifest_xml}")
 
-# 1. Switch DevToolsActivity in AndroidManifest.xml to Chromium's existing translucent theme
-#    so the live webpage stays visible behind the upper/left half when docked.
+# 1. Switch DevToolsActivity in AndroidManifest.xml to Chromium's real translucent theme
+#    (@style/Theme.Chromium.Activity.FakeTranslucent sets android:windowIsTranslucent=true
+#    so ChromeTabbedActivity stays visible behind the upper/left half instead of black).
 m_text = manifest_xml.read_text(encoding="utf-8")
 translucent_theme = None
 for candidate in (
+    "@style/Theme.Chromium.Activity.FakeTranslucent",
     "@style/Theme.Chromium.Activity.Translucent",
     "@style/Theme.Chromium.Activity.Translucent.NoAnimations",
 ):
@@ -453,28 +517,31 @@ for candidate in (
         translucent_theme = candidate
         break
 
-if translucent_theme:
-    pattern = re.compile(
-        r'(<activity\b[^>]*android:name="org\.chromium\.chrome\.browser\.devtools\.DevToolsActivity"[^>]*?android:theme=")@style/Theme\.Chromium\.Activity(")',
-        re.DOTALL,
-    )
-    new_m_text, count = pattern.subn(rf'\1{translucent_theme}\2', m_text, count=1)
-    if count > 0:
-        manifest_xml.write_text(new_m_text, encoding="utf-8")
-        print(f"     [ok] Updated DevToolsActivity theme to {translucent_theme} in AndroidManifest.xml")
-    elif translucent_theme in m_text and 'DevToolsActivity' in m_text:
-        print("     [skip] DevToolsActivity already uses translucent theme in AndroidManifest.xml")
-else:
-    print("     [warn] No Theme.Chromium.Activity.Translucent found in AndroidManifest.xml; keeping default theme")
+if not translucent_theme:
+    sys.exit("ERROR: No translucent Chromium Activity theme found in AndroidManifest.xml")
 
-# 2. Upgrade DevToolsActivity.java (Chromium 159 @NullMarked / NullAway compliant)
-#    with a draggable dock bar offering Half (bottom), Side (right), Full, and Close.
-#    Rotation handling lives on the dock bar View (non-final) because
-#    AsyncInitializationActivity.onConfigurationChanged(Configuration) is final.
+pattern = re.compile(
+    r'(<activity\b[^>]*android:name="org\.chromium\.chrome\.browser\.devtools\.DevToolsActivity"[^>]*?android:theme=")@style/Theme\.Chromium\.Activity(")',
+    re.DOTALL,
+)
+new_m_text, count = pattern.subn(rf'\1{translucent_theme}\2', m_text, count=1)
+if count > 0:
+    manifest_xml.write_text(new_m_text, encoding="utf-8")
+    print(f"     [ok] Updated DevToolsActivity theme to {translucent_theme} in AndroidManifest.xml")
+elif translucent_theme in m_text and "DevToolsActivity" in m_text:
+    print(f"     [skip] DevToolsActivity already uses {translucent_theme} in AndroidManifest.xml")
+else:
+    sys.exit("ERROR: Failed to patch DevToolsActivity theme in AndroidManifest.xml")
+
+# 2. Upgrade DevToolsActivity.java (Chromium 159 @NullMarked / NullAway compliant):
+#    - Launches in same task (no FLAG_ACTIVITY_MULTIPLE_TASK) so ChromeTabbedActivity
+#      stays visible behind the translucent window instead of turning black.
+#    - Sets transparent window background + setTranslucent(true) on API 33+ when docked.
+#    - Passes outside touches through so the live webpage stays interactive.
 java_code = """// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-// Shri Anveshaka DevTools Half / Side / Full Dock UX (AGPL-3.0-or-later)
+// Shriradhakrishna Anveshaka DevTools Half / Side / Full Dock UX (AGPL-3.0-or-later)
 
 package org.chromium.chrome.browser.devtools;
 
@@ -485,6 +552,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.util.DisplayMetrics;
@@ -516,7 +584,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTask;
 import org.chromium.content_public.browser.WebContents;
 
-/** Activity to show DevTools frontend with Shri Anveshaka Half / Side / Full docking. */
+/** Activity to show DevTools frontend with Half / Side / Full translucent docking. */
 @NullMarked
 public class DevToolsActivity extends BaseCustomTabActivity {
     private static final String WEB_CONTENTS_KEY =
@@ -535,15 +603,12 @@ public class DevToolsActivity extends BaseCustomTabActivity {
     private @Nullable TextView mBtnFull;
 
     @CalledByNative
-    /** Launches the DevTools activity for the given DevTools frontend. */
+    /** Launches the DevTools activity over the current browser task so the page stays visible. */
     static void launchDevToolsActivity(WebContents webContents) {
         Context context = ContextUtils.getApplicationContext();
 
         Intent intent = new Intent(context, DevToolsActivity.class);
-        intent.addFlags(
-                Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT
-                        | Intent.FLAG_ACTIVITY_NEW_TASK
-                        | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra(DevToolsActivity.WEB_CONTENTS_KEY, webContents);
 
         context.startActivity(intent);
@@ -572,23 +637,18 @@ public class DevToolsActivity extends BaseCustomTabActivity {
         TabModel tabModel = getTabModelSelector().getModel(false);
         Tab existingTab = assumeNonNull(tabModel.getCurrentTabSupplier().get());
 
-        // Attach the given DevTools frontend web contents to the browser window.
         Intent intent = getIntent();
         intent.setExtrasClassLoader(WebContents.class.getClassLoader());
         WebContents webContents = intent.getParcelableExtra(WEB_CONTENTS_KEY);
         ChromeAndroidTask task = getChromeAndroidTaskSupplier().get();
         Profile profile = tabModel.getProfile();
-        // NOTE: If this condition is not met, this activity briefly shows up, but quickly
-        // disappears because there is no tab in the tab model after the closeTabs() call below.
         if (webContents != null && task != null && profile != null) {
             DevToolsWindowAndroid.attachToBrowser(
                     webContents, task.getOrCreateNativeBrowserWindow(profile));
         }
 
-        // Remove the existing blank page tab.
         tabModel.getTabRemover().closeTabs(TabClosureParams.closeTab(existingTab).build(), false);
 
-        // Default to Side split in landscape, Bottom Half in portrait so the webpage stays visible.
         Configuration cfg = getResources().getConfiguration();
         mLastOrientation = cfg.orientation;
         mDockMode = (cfg.orientation == Configuration.ORIENTATION_LANDSCAPE)
@@ -655,7 +715,6 @@ public class DevToolsActivity extends BaseCustomTabActivity {
         container.setOrientation(LinearLayout.VERTICAL);
         container.setBackgroundColor(Color.parseColor("#211915"));
 
-        // Saffron-gold top divider separating the live webpage from DevTools.
         View accentLine = new View(this);
         accentLine.setBackgroundColor(Color.parseColor("#FFA000"));
         container.addView(
@@ -782,12 +841,16 @@ public class DevToolsActivity extends BaseCustomTabActivity {
         WindowManager.LayoutParams lp = window.getAttributes();
         if (lp == null) return;
 
+        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+
         if (isInMultiWindowMode()) {
             lp.width = WindowManager.LayoutParams.MATCH_PARENT;
             lp.height = WindowManager.LayoutParams.MATCH_PARENT;
             lp.gravity = Gravity.TOP | Gravity.START;
             window.setAttributes(lp);
-            window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+            window.clearFlags(
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
             updateDockButtonStyles();
             return;
         }
@@ -798,22 +861,37 @@ public class DevToolsActivity extends BaseCustomTabActivity {
         lp.y = 0;
 
         if (mDockMode == DOCK_HALF) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setTranslucent(true);
+            }
             lp.width = WindowManager.LayoutParams.MATCH_PARENT;
             lp.height = Math.max(dpToPx(220), Math.round(size[1] * mSplitFraction));
             lp.gravity = Gravity.BOTTOM | Gravity.START;
-            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+            window.addFlags(
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         } else if (mDockMode == DOCK_SIDE) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setTranslucent(true);
+            }
             lp.width = Math.max(dpToPx(280), Math.round(size[0] * mSplitFraction));
             lp.height = WindowManager.LayoutParams.MATCH_PARENT;
             lp.gravity = Gravity.TOP | Gravity.END;
-            window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+            window.addFlags(
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setTranslucent(false);
+            }
             lp.width = WindowManager.LayoutParams.MATCH_PARENT;
             lp.height = WindowManager.LayoutParams.MATCH_PARENT;
             lp.gravity = Gravity.TOP | Gravity.START;
-            window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+            window.clearFlags(
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
         }
 
         window.setAttributes(lp);
@@ -823,7 +901,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
 """
 
 devtools_java.write_text(java_code, encoding="utf-8")
-print("     [ok] Patched DevToolsActivity.java with Shri DevTools Half / Side / Full dock bar")
+print("     [ok] Patched DevToolsActivity.java with translucent Half / Side / Full dock bar")
 PYEOF
 
-echo "==> Shri Anveshaka patch application complete."
+echo "==> Shriradhakrishna Anveshaka patch application complete."
