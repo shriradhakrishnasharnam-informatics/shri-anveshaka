@@ -469,6 +469,8 @@ else:
 
 # 2. Upgrade DevToolsActivity.java (Chromium 159 @NullMarked / NullAway compliant)
 #    with a draggable dock bar offering Half (bottom), Side (right), Full, and Close.
+#    Rotation handling lives on the dock bar View (non-final) because
+#    AsyncInitializationActivity.onConfigurationChanged(Configuration) is final.
 java_code = """// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
@@ -525,6 +527,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
     private static final int DOCK_FULL = 2;
 
     private int mDockMode = DOCK_HALF;
+    private int mLastOrientation = Configuration.ORIENTATION_UNDEFINED;
     private float mSplitFraction = 0.50f;
     private @Nullable LinearLayout mShriDockBar;
     private @Nullable TextView mBtnHalf;
@@ -587,21 +590,11 @@ public class DevToolsActivity extends BaseCustomTabActivity {
 
         // Default to Side split in landscape, Bottom Half in portrait so the webpage stays visible.
         Configuration cfg = getResources().getConfiguration();
+        mLastOrientation = cfg.orientation;
         mDockMode = (cfg.orientation == Configuration.ORIENTATION_LANDSCAPE)
                 ? DOCK_SIDE
                 : DOCK_HALF;
         attachShriDockBar();
-        applyShriDockMode();
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        if (mDockMode != DOCK_FULL) {
-            mDockMode = (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
-                    ? DOCK_SIDE
-                    : DOCK_HALF;
-        }
         applyShriDockMode();
     }
 
@@ -641,7 +634,24 @@ public class DevToolsActivity extends BaseCustomTabActivity {
             }
         }
 
-        LinearLayout container = new LinearLayout(this);
+        LinearLayout container =
+                new LinearLayout(this) {
+                    @Override
+                    protected void onConfigurationChanged(Configuration newConfig) {
+                        super.onConfigurationChanged(newConfig);
+                        if (newConfig.orientation != mLastOrientation) {
+                            mLastOrientation = newConfig.orientation;
+                            if (mDockMode != DOCK_FULL) {
+                                mDockMode =
+                                        (newConfig.orientation
+                                                        == Configuration.ORIENTATION_LANDSCAPE)
+                                                ? DOCK_SIDE
+                                                : DOCK_HALF;
+                            }
+                            post(DevToolsActivity.this::applyShriDockMode);
+                        }
+                    }
+                };
         container.setOrientation(LinearLayout.VERTICAL);
         container.setBackgroundColor(Color.parseColor("#211915"));
 
