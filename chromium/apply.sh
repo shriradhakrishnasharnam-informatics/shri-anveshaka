@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-# Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+# Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
+# Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 set -euo pipefail
@@ -142,7 +142,8 @@ def render_gradient_bg(w: int, h: int, out_png: pathlib.Path):
     bg_svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
         f'<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{w}" y2="{h}">'
-        f'<stop offset="0" stop-color="#132345"/><stop offset="1" stop-color="#132345"/>'
+        f'<stop offset="0" stop-color="#FFA000"/><stop offset="0.4" stop-color="#EF5316"/>'
+        f'<stop offset="0.75" stop-color="#C62839"/><stop offset="1" stop-color="#6E1250"/>'
         f'</linearGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/></svg>'
     )
     render_svg_text(bg_svg, w, h, out_png)
