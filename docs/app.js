@@ -1,6 +1,6 @@
 /*
  * Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
- * Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+ * Copyright (C) 2026 Shriradhakrishnasharnam Informatics
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
@@ -13,7 +13,7 @@
   const DB_VERSION = 1;
   const STORE_SNIPPETS = "snippets";
   const PINNED_CHROMIUM = "159.0.8154.112";
-  const RELEASES_API = "https://api.github.com/repos/Shriradhakrishnasharnam-Informatics/shri-anveshaka/releases/latest";
+  const RELEASES_API = "https://api.github.com/repos/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka/releases/latest";
 
   let currentLang = localStorage.getItem("shri_anveshaka_lang") || "en";
   let currentTheme = localStorage.getItem("shri_anveshaka_theme") || "light";
@@ -326,7 +326,7 @@
   $("btnExportBackup").addEventListener("click", async () => {
     const snippets = await dbGetAll();
     const payload = {
-      app: "shri-anveshaka-pwa",
+      app: "shriradhakrishna-anveshaka-pwa",
       engine: "chromium-desktop-android",
       exportedAt: new Date().toISOString(),
       lang: currentLang,
@@ -337,7 +337,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "shri-anveshaka-backup.json";
+    a.download = "shriradhakrishna-anveshaka-backup.json";
     a.click();
     URL.revokeObjectURL(url);
     showToast(t("toastExported"));
@@ -441,7 +441,7 @@
     if (![2, 3].includes(mv)) errors.push(`Invalid manifest_version: ${mv} (expected 2 or 3).`);
     if (!obj.name || !obj.version) errors.push("Missing required fields: name and/or version.");
     if (mv === 2) {
-      warnings.push("Manifest V2 is deprecated on Chrome Web Store; works sideloaded via .crx/.zip/unpacked on Shri Anveshaka.");
+      warnings.push("Manifest V2 is deprecated on Chrome Web Store; works sideloaded via .crx/.zip/unpacked on Shriradhakrishna Anveshaka.");
     }
     if (mv === 3 && obj.background?.scripts && !obj.background?.service_worker) {
       warnings.push("MV3 defines background.scripts without background.service_worker required by Chrome & Edge stores.");

@@ -12,13 +12,13 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/ShriPrivacyDefaults.java
 @@ -0,0 +1,53 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-+// Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
++// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +package org.chromium.chrome.browser.privacy;
 +
 +/**
-+ * Enforces Shri Anveshaka's hardened, zero-telemetry defaults on first launch
++ * Enforces Shriradhakrishna Anveshaka's hardened, zero-telemetry defaults on first launch
 + * without ads, sync walls, or background reporting beacons.
 + */
 +public final class ShriPrivacyDefaults {

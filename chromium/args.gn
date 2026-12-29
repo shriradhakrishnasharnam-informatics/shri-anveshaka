@@ -1,4 +1,4 @@
-# Shri Anveshaka — Chromium Desktop-Android Release GN Build Arguments
+# Shriradhakrishna Anveshaka — Chromium Desktop-Android Release GN Build Arguments
 # Shriradhakrishnasharnam Informatics — GNU AGPLv3 (Upstream Chromium: BSD-3-Clause)
 
 # Target platform & architecture (overridden via CI matrix for arm / x64 builds)
@@ -43,4 +43,4 @@ safe_browsing_mode = 2
 
 # Branding & Android package identity (display name comes from 01-branding-trilingual.patch)
 android_channel = "stable"
-chrome_public_manifest_package = "in.shriradhakrishnasharnam.anveshaka"
+chrome_public_manifest_package = "in.shriradhakrishnasharnam.shriradhakrishna.anveshaka"

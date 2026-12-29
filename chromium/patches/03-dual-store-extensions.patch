@@ -16,7 +16,7 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +++ b/chrome/browser/extensions/shri_dual_store_bridge.h
 @@ -0,0 +1,41 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-+// Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
++// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +#ifndef CHROME_BROWSER_EXTENSIONS_SHRI_DUAL_STORE_BRIDGE_H_
@@ -60,7 +60,7 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +++ b/chrome/browser/extensions/shri_dual_store_bridge.cc
 @@ -0,0 +1,86 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-+// Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
++// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +#include "chrome/browser/extensions/shri_dual_store_bridge.h"

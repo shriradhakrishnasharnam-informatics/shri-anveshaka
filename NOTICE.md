@@ -1,6 +1,6 @@
 # SHRIRADHAKRISHNASHARNAM INFORMATICS — LEGAL, TRADEMARK, AND LICENSING NOTICE
 
-**Copyright (c) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics. All rights reserved.**
+**Copyright (c) 2026 Shriradhakrishnasharnam Informatics. All rights reserved.**
 
 ---
 
@@ -11,7 +11,7 @@ This software is free and open-source software, licensed under the **GNU Affero 
 Under GNU AGPLv3, any modified version or network-hosted deployment (including web applications and Progressive Web Apps) must prominently provide all users with access to the complete Corresponding Source under GNU AGPLv3.
 
 ### Upstream Chromium Attribution (BSD-3-Clause)
-Shri Anveshaka's Android & Tablet browser builds fetch the upstream **Chromium** browser engine source tree at build time (not committed to this repository). Upstream Chromium source code is **Copyright The Chromium Authors** and licensed under the **BSD-3-Clause License**, which is compatible with distributing Shri Anveshaka under **GNU AGPLv3**.
+Shriradhakrishna Anveshaka's Android & Tablet browser builds fetch the upstream **Chromium** browser engine source tree at build time (not committed to this repository). Upstream Chromium source code is **Copyright The Chromium Authors** and licensed under the **BSD-3-Clause License**, which is compatible with distributing Shriradhakrishna Anveshaka under **GNU AGPLv3**.
 
 ---
 
@@ -25,10 +25,10 @@ Organizations or individuals wishing to use, embed, or distribute this software 
 
 Pursuant to **Section 7(e)** of the GNU Affero General Public License v3.0, this license grants rights solely to the source code and declines to grant any rights under trademark law for the trade names, trademarks, service marks, or visual brand assets of Shriradhakrishnasharnam Informatics.
 
-The following names, titles, and assets remain the exclusive property of **B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics**:
+The following names, titles, and assets remain the exclusive property of **Shriradhakrishnasharnam Informatics**:
 
 - **"Shriradhakrishnasharnam Informatics"** and its trilingual initiative taglines
-- **"Shri Panchangam"**, **"Shri Pratispardha"**, **"Shri Karyalaya"**, **"Shri Vittam"**, **"Shri Aarogyam"**, **"Shri Anveshaka"**, **"Shri Sanganaka"**, **"Shri Sadhana"**, **"Shri Sarvam"**, and all future **"Shri"** ecosystem product names
+- **"Shriradhakrishna Panchangam"**, **"Shriradhakrishna Pratispardha"**, **"Shriradhakrishna Karyalaya"**, **"Shriradhakrishna Vittam"**, **"Shriradhakrishna Aarogyam"**, **"Shriradhakrishna Anveshaka"**, **"Shriradhakrishna Sanganaka"**, **"Shri Sadhana"**, **"Shriradhakrishna Sarvam"**, and all future **"Shri"** ecosystem product names
 - The Devanagari **"श्री"** emblem, saffron-vermilion badge favicon (`docs/favicon.svg`), Android adaptive/mipmap icons (`assets/icons/`), and associated iconography
 
 Third-party forks, modified builds, or independent network deployments must remove these brand assets and use distinct naming so as not to imply official affiliation, sponsorship, or endorsement by Shriradhakrishnasharnam Informatics.
@@ -46,5 +46,5 @@ All external contributions, pull requests, and localization patches submitted to
 - **English:** A Shriradhakrishnasharnam Informatics Initiative
 - **हिन्दी (Hindi):** श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम
 - **संस्कृतम् (Classical Sanskrit):** श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः
-- **Source Code (GNU AGPLv3):** <https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka>
+- **Source Code (GNU AGPLv3):** <https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka>
 - **Official Portal:** <https://shriradhakrishnasharnam-informatics.github.io/>

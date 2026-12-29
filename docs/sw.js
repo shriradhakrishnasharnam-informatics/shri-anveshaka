@@ -1,12 +1,12 @@
 /*
  * Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
- * Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+ * Copyright (C) 2026 Shriradhakrishnasharnam Informatics
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
  */
 
-const CACHE_VERSION = "shri-anveshaka-v2.0.0";
+const CACHE_VERSION = "shriradhakrishna-anveshaka-v2.0.0";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -15,7 +15,7 @@ const CORE_ASSETS = [
   "./app.js",
   "./favicon.svg",
   "./manifest.json",
-  "./obtainium-shri-anveshaka.json"
+  "./obtainium-shriradhakrishna-anveshaka.json"
 ];
 
 self.addEventListener("install", (event) => {

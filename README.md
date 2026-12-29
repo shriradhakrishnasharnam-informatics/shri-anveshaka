@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/icons/shriradhakrishnasharnam-informatics-logo.svg" width="180" alt="Shriradhakrishnasharnam Informatics" />
+  <img src="assets/icons/shriradhakrishna-anveshaka-icon.svg" width="96" height="96" alt="Shriradhakrishna Anveshaka" />
 </p>
 
-# Shriradhakrishna Anveshaka | श्री अन्वेषक | श्री अन्वेषकः
+# Shriradhakrishna Anveshaka | श्रीराधाकृष्ण अन्वेषक | श्रीराधाकृष्ण-अन्वेषकः
 ## Shriradhakrishna Anveshaka — Chromium Browser
 
 **Privacy-Hardened Chromium Desktop-Android Browser with Native Chrome DevTools, Chrome Web Store & Microsoft Edge Add-ons (`.crx` / `.zip` / unpacked), Automated Upstream Security Updates & Offline Trilingual Developer Toolkit PWA**
@@ -18,10 +18,10 @@
 
 ## Architecture Overview
 
-**Shri Anveshaka** builds directly on upstream **Chromium Desktop-Android (`is_desktop_android = true`)** — without committing Chromium's multi-gigabyte source tree to Git. All patches, GN build arguments, icons, and CI automation live cleanly in this repository, compiling on free GitHub Actions `ubuntu-24.04` runners (zero local PC required).
+**Shriradhakrishna Anveshaka** builds directly on upstream **Chromium Desktop-Android (`is_desktop_android = true`)** — without committing Chromium's multi-gigabyte source tree to Git. All patches, GN build arguments, icons, and CI automation live cleanly in this repository, compiling on free GitHub Actions `ubuntu-24.04` runners (zero local PC required).
 
 ```text
-shri-anveshaka/
+shriradhakrishna-anveshaka/
 ├── chromium/
 │   ├── chromium.pin                     # Pinned Android Stable version (159.0.8154.112)
 │   ├── args.gn                          # is_desktop_android, extensions, zero telemetry
@@ -48,7 +48,7 @@ shri-anveshaka/
 ### Key Capabilities
 - **Native Full Chrome DevTools:** Bundles the genuine desktop Chrome DevTools frontend (Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse, Recorder, `chrome://inspect`). On **tablets (`sw600dp+`)**, opens as a resizable side/bottom split-screen pane with pop-out-to-tab; on **smartphones**, opens in a dedicated tab linked to the inspected page.
 - **Zero-Telemetry Privacy Hardening:** `google_api_key = ""`, `use_official_google_api_keys = false`, `enable_reporting = false`, `safe_browsing_mode = 0`, HTTPS-First, Do Not Track, third-party cookie blocking, and a 1-tap **Session Purge**.
-- **Trilingual Web Companion & Toolkit PWA (`/docs`):** Live GitHub Releases status, **Obtainium** auto-update button, client-side **SHA-256 APK Verifier**, Live HTML/CSS/JS Playground (IndexedDB + JSON backup), Cross-Store `manifest.json` Validator, **Chrome/Edge ID → Direct `.crx` URL Resolver**, and Dev Utilities — hosted at <https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka/>.
+- **Trilingual Web Companion & Toolkit PWA (`/docs`):** Live GitHub Releases status, **Obtainium** auto-update button, client-side **SHA-256 APK Verifier**, Live HTML/CSS/JS Playground (IndexedDB + JSON backup), Cross-Store `manifest.json` Validator, **Chrome/Edge ID → Direct `.crx` URL Resolver**, and Dev Utilities — hosted at <https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-anveshaka/>.
 
 ---
 
@@ -56,7 +56,7 @@ shri-anveshaka/
 
 1. **Chrome Web Store & Microsoft Edge Add-ons:** Patch `03-dual-store-extensions.patch` applies a desktop User-Agent selectively on `chromewebstore.google.com` and `microsoftedge.microsoft.com/addons` so install buttons stay visible on Android phones and tablets.
 2. **Direct `.crx` / `.zip` / Unpacked Sideloading:** Open `chrome://extensions` to install signed `.crx` packages from either store, local `.zip` archives, or unpacked extension directories without off-store disable blocks.
-3. **32-Character ID → Direct `.crx` URL:** Paste any store URL or 32-character ID (`[a-p]{32}`) inside the Extensions UI or in the offline [Web Companion PWA](https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka/) to resolve direct signed `.crx` URLs from:
+3. **32-Character ID → Direct `.crx` URL:** Paste any store URL or 32-character ID (`[a-p]{32}`) inside the Extensions UI or in the offline [Web Companion PWA](https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-anveshaka/) to resolve direct signed `.crx` URLs from:
    - Chrome Web Store: `https://clients2.google.com/service/update2/crx`
    - Microsoft Edge Add-ons: `https://edge.microsoft.com/extensionwebstorebase/v1/crx`
 
@@ -68,7 +68,7 @@ shri-anveshaka/
   - **Minor point-release + clean patch dry-run:** Automatically commits the bumped `chromium/chromium.pin` and triggers `chromium-android-build.yml` via `workflow_call`.
   - **Major milestone or patch conflict:** Opens/updates a Pull Request on `auto-update/chromium-<NEW_VERSION>` labeled `chromium-update` with the full patch dry-run report.
 - **Resumable Multi-Stage Build ([`chromium-android-build.yml`](./.github/workflows/chromium-android-build.yml)):** Reclaims ~65–75 GB on `ubuntu-24.04`, shallow-fetches Chromium at `chromium/chromium.pin`, compiles `chrome_public_apk` with `autoninja` under a ~4h45m budget, checkpoints `out/Release` with split `zstd` chunks, auto-dispatches the next stage, signs the final APK, generates `SHA256SUMS.txt`, and publishes a GitHub Release tagged `v<CHROMIUM_VERSION>`.
-- **Background Auto-Updates on Android (Obtainium):** Install directly via [Add Shri Anveshaka to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka) or import [`docs/obtainium-shri-anveshaka.json`](./docs/obtainium-shri-anveshaka.json).
+- **Background Auto-Updates on Android (Obtainium):** Install directly via [Add Shriradhakrishna Anveshaka to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka) or import [`docs/obtainium-shriradhakrishna-anveshaka.json`](./docs/obtainium-shriradhakrishna-anveshaka.json).
 
 ---
 
@@ -89,16 +89,16 @@ Configure these four permanent repository secrets under **Settings → Secrets a
 
 ## Trilingual Interface
 
-- **हिन्दी (Hindi):** `श्री अन्वेषक`
-- **English:** `Shri Anveshaka`
-- **संस्कृतम् (Classical Sanskrit):** `श्री अन्वेषकः`
+- **हिन्दी (Hindi):** `श्रीराधाकृष्ण अन्वेषक`
+- **English:** `Shriradhakrishna Anveshaka`
+- **संस्कृतम् (Classical Sanskrit):** `श्रीराधाकृष्ण-अन्वेषकः`
 
 ---
 
 ## Legal, Upstream Attribution & Contributions
 
 - **License:** [GNU Affero General Public License v3.0 (GNU AGPLv3)](./LICENSE) with Commercial Dual-Licensing and Section 7(e) Trademark Reservation.
-- **Upstream Chromium Attribution:** Upstream Chromium source fetched at build time is **Copyright The Chromium Authors** under the **BSD-3-Clause License** (compatible with distributing Shri Anveshaka under GNU AGPLv3).
+- **Upstream Chromium Attribution:** Upstream Chromium source fetched at build time is **Copyright The Chromium Authors** under the **BSD-3-Clause License** (compatible with distributing Shriradhakrishna Anveshaka under GNU AGPLv3).
 - **Legal & Trademark Notice:** [`NOTICE.md`](./NOTICE.md)
 - **Contributor License Agreement:** [`CLA.md`](https://github.com/Shriradhakrishnasharnam-Informatics/.github/blob/main/CLA.md)
 
@@ -109,5 +109,14 @@ Configure these four permanent repository secrets under **Settings → Secrets a
 - **English:** A Shriradhakrishnasharnam Informatics Initiative
 - **हिन्दी:** श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम
 - **संस्कृतम्:** श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः
-- **Source Code (GNU AGPLv3):** <https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka>
+- **Source Code (GNU AGPLv3):** <https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka>
 - **Official Portal:** <https://shriradhakrishnasharnam-informatics.github.io/>
+
+---
+
+<div align="center">
+  <img src="https://raw.githubusercontent.com/shriradhakrishnasharnam-informatics/.github/main/assets/shriradhakrishnasharnam-informatics-logo.svg" width="72" alt="Shriradhakrishnasharnam Informatics" />
+  <p><strong>An Initiative of Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem</strong><br/>
+  <span>श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम • श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः</span><br/>
+  <strong>Jai Shriradhakrishna • जय श्रीराधाकृष्णः</strong></p>
+</div>

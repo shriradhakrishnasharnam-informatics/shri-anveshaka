@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-# Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+# Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Resumable multi-stage Chromium Desktop-Android build helper for GitHub Actions
@@ -433,7 +433,7 @@ stage_sign_and_checksum() {
     x64)   abi="x86_64" ;;
     *)     abi="${TARGET_CPU}" ;;
   esac
-  local out_apk="${dist_dir}/ShriAnveshaka-${CHROMIUM_VERSION}-${abi}.apk"
+  local out_apk="${dist_dir}/ShriradhakrishnaAnveshaka-${CHROMIUM_VERSION}-${abi}.apk"
   local aligned_apk="${dist_dir}/aligned.apk"
   mkdir -p "${dist_dir}"
 
@@ -468,7 +468,7 @@ stage_sign_and_checksum() {
     local dbg_ks="${WORK_DIR}/debug.keystore"
     keytool -genkeypair -v -keystore "${dbg_ks}" -storepass android -keypass android \
       -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-      -dname "CN=Shri Anveshaka Debug,O=Shriradhakrishnasharnam Informatics,C=IN"
+      -dname "CN=Shriradhakrishna Anveshaka Debug,O=Shriradhakrishnasharnam Informatics,C=IN"
     "${build_tools}/apksigner" sign \
       --ks "${dbg_ks}" \
       --ks-pass pass:android \

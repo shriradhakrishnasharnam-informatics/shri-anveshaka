@@ -11,7 +11,7 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/about/ShriUpdateChecker.java
 @@ -0,0 +1,79 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-+// Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
++// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +package org.chromium.chrome.browser.about;
@@ -27,11 +27,11 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +
 +/**
 + * Opt-in, zero-telemetry update checker querying only the official GitHub
-+ * Releases API endpoint for newer Shri Anveshaka APK releases.
++ * Releases API endpoint for newer Shriradhakrishna Anveshaka APK releases.
 + */
 +public final class ShriUpdateChecker {
 +    public static final String RELEASES_API_URL =
-+            "https://api.github.com/repos/Shriradhakrishnasharnam-Informatics/shri-anveshaka/releases/latest";
++            "https://api.github.com/repos/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka/releases/latest";
 +    public static final long WEEKLY_CHECK_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L;
 +
 +    private ShriUpdateChecker() {}
@@ -55,7 +55,7 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +        conn.setConnectTimeout(10000);
 +        conn.setReadTimeout(10000);
 +        conn.setRequestProperty("Accept", "application/vnd.github+json");
-+        conn.setRequestProperty("User-Agent", "ShriAnveshaka-UpdateChecker");
++        conn.setRequestProperty("User-Agent", "ShriradhakrishnaAnveshaka-UpdateChecker");
 +        try {
 +            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
 +                return null;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
-# Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
+# Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+# Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 set -euo pipefail
@@ -51,7 +51,7 @@ rmdir --ignore-fail-on-non-empty \
 # Locate master SVG
 MASTER_SVG=""
 for candidate in \
-  "${ICON_DIR}/shri-anveshaka-icon.svg" \
+  "${ICON_DIR}/shriradhakrishna-anveshaka-icon.svg" \
   "${ICON_DIR}/shri_anveshaka.svg"; do
   if [[ -f "${candidate}" ]]; then
     MASTER_SVG="${candidate}"
@@ -59,7 +59,7 @@ for candidate in \
   fi
 done
 if [[ -z "${MASTER_SVG}" ]]; then
-  echo "ERROR: Missing master SVG in ${ICON_DIR} (expected shri-anveshaka-icon.svg)" >&2
+  echo "ERROR: Missing master SVG in ${ICON_DIR} (expected shriradhakrishna-anveshaka-icon.svg)" >&2
   exit 1
 fi
 
@@ -149,7 +149,7 @@ def render_gradient_bg(w: int, h: int, out_png: pathlib.Path):
     render_svg_text(bg_svg, w, h, out_png)
 
 def render_wide_lockup(w: int, h: int, out_png: pathlib.Path):
-    label = "Shriradhakrishna Anveshaka" if w >= h * 5.2 else "Shri Anveshaka"
+    label = "Shriradhakrishna Anveshaka" if w >= h * 5.2 else "Shriradhakrishna Anveshaka"
     if "name" in out_png.name:
         text_color = "#FFFFFF" if "white" in out_png.name else ACCENT_HEX
         font_sz = min(h * 0.64, (w - 4.0) / max(7.5, len(label) * 0.56))
@@ -270,10 +270,10 @@ print(
 )
 PYEOF
 
-echo "==> Configuring trilingual Android launcher icon name (Shri Anveshaka / श्री अन्वेषक / श्री अन्वेषकः)"
+echo "==> Configuring trilingual Android launcher icon name (Shriradhakrishna Anveshaka / श्रीराधाकृष्ण अन्वेषक / श्रीराधाकृष्ण-अन्वेषकः)"
 CHANNEL_XML="${RES_CHROMIUM_BASE_DIR}/values/channel_constants.xml"
 if [[ -f "${CHANNEL_XML}" ]]; then
-  sed -i 's|>Chromium<|>Shri Anveshaka<|g' "${CHANNEL_XML}"
+  sed -i 's|>Chromium<|>Shriradhakrishna Anveshaka<|g' "${CHANNEL_XML}"
   echo "     [ok] Updated ${CHANNEL_XML}"
 else
   echo "ERROR: ${CHANNEL_XML} not found" >&2
@@ -284,14 +284,14 @@ mkdir -p "${RES_BASE_DIR}/values-hi" "${RES_BASE_DIR}/values-sa"
 cat > "${RES_BASE_DIR}/values-hi/shri_anveshaka_app_name.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">श्री अन्वेषक</string>
+    <string name="app_name">श्रीराधाकृष्ण अन्वेषक</string>
 </resources>
 EOF
 
 cat > "${RES_BASE_DIR}/values-sa/shri_anveshaka_app_name.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">श्री अन्वेषकः</string>
+    <string name="app_name">श्रीराधाकृष्ण-अन्वेषकः</string>
 </resources>
 EOF
 
@@ -410,7 +410,7 @@ def patch_grd(path: pathlib.Path, pairs, exact_messages=None):
 # 1. chromium_strings.grd & components_chromium_strings.grd
 chromium_exact = {
     "IDS_PRODUCT_NAME": "Shriradhakrishna Anveshaka",
-    "IDS_SHORT_PRODUCT_NAME": "Shri Anveshaka",
+    "IDS_SHORT_PRODUCT_NAME": "Shriradhakrishna Anveshaka",
     "IDS_ABOUT_VERSION_COMPANY_NAME": "Shriradhakrishnasharnam Informatics",
     "IDS_ABOUT_VERSION_COPYRIGHT": (
         'Copyright <ph name="YEAR">$1<ex>2026</ex></ph> '
@@ -423,8 +423,8 @@ chromium_pairs = [
     ("The Chromium Authors. All rights reserved.", "Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium."),
     ("The Chromium Authors", "Shriradhakrishnasharnam Informatics"),
     ("Google LLC. All rights reserved.", "Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium."),
-    ("Make Chromium default", "Make Shri Anveshaka default"),
-    ("Make Chrome default", "Make Shri Anveshaka default"),
+    ("Make Chromium default", "Make Shriradhakrishna Anveshaka default"),
+    ("Make Chrome default", "Make Shriradhakrishna Anveshaka default"),
     ("get the most out of Chrome", "get the most out of Shriradhakrishna Anveshaka"),
     ("get the most out of Chromium", "get the most out of Shriradhakrishna Anveshaka"),
 ]
@@ -440,8 +440,8 @@ android_pairs = [
     ("Welcome to Chrome", "Welcome to Shriradhakrishna Anveshaka"),
     ("Chrome sends usage and crash data to Google.", "Shriradhakrishna Anveshaka keeps your browsing local and private."),
     ("Google LLC. All rights reserved.", "Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium."),
-    ("Make Chrome default", "Make Shri Anveshaka default"),
-    ("Make Chromium default", "Make Shri Anveshaka default"),
+    ("Make Chrome default", "Make Shriradhakrishna Anveshaka default"),
+    ("Make Chromium default", "Make Shriradhakrishna Anveshaka default"),
     ("get the most out of Chrome", "get the most out of Shriradhakrishna Anveshaka"),
     ("Sign in to Chrome", "Sign in to Shriradhakrishna Anveshaka"),
 ]

@@ -1,6 +1,6 @@
 /*
  * Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
- * Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+ * Copyright (C) 2026 Shriradhakrishnasharnam Informatics
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
@@ -9,7 +9,7 @@
 window.SHRI_I18N = {
   en: {
     locale: "en-IN",
-    appName: "Shri Anveshaka",
+    appName: "Shriradhakrishna Anveshaka",
     tagline: "Chromium Desktop-Android Browser & Offline Developer Toolkit",
     attribution: "A Shriradhakrishnasharnam Informatics Initiative",
     sourceLabel: "Source Code (GNU AGPLv3)",
@@ -23,7 +23,7 @@ window.SHRI_I18N = {
     tabPlayground: "Live Playground",
     tabValidator: "Extensions & CRX",
     tabUtils: "Dev Utilities",
-    heroTitle: "Shri Anveshaka — Chromium Desktop-Android",
+    heroTitle: "Shriradhakrishna Anveshaka — Chromium Desktop-Android",
     heroDesc: "Built on upstream Chromium Desktop-Android (is_desktop_android = true) with native full Chrome DevTools, Chrome Web Store & Microsoft Edge Add-ons (.crx / .zip / unpacked) support, automated upstream security updates, and this zero-dependency offline developer toolkit.",
     btnDownloadApk: "Download Latest APK (GitHub Releases)",
     btnObtainium: "Get Background Auto-Updates via Obtainium",
@@ -105,7 +105,7 @@ window.SHRI_I18N = {
   },
   hi: {
     locale: "hi-IN",
-    appName: "श्री अन्वेषक",
+    appName: "श्रीराधाकृष्ण अन्वेषक",
     tagline: "Chromium Desktop-Android ब्राउज़र एवं ऑफ़लाइन डेवलपर टूलकिट",
     attribution: "श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम",
     sourceLabel: "स्रोत कोड (GNU AGPLv3)",
@@ -119,7 +119,7 @@ window.SHRI_I18N = {
     tabPlayground: "लाइव प्लेग्राउंड",
     tabValidator: "एक्सटेंशन व CRX",
     tabUtils: "डेव उपयोगिताएँ",
-    heroTitle: "श्री अन्वेषक — Chromium Desktop-Android",
+    heroTitle: "श्रीराधाकृष्ण अन्वेषक — Chromium Desktop-Android",
     heroDesc: "अपस्ट्रीम Chromium Desktop-Android (is_desktop_android = true) पर निर्मित — पूर्ण नेटिव Chrome DevTools, Chrome Web Store व Microsoft Edge Add-ons (.crx / .zip / unpacked) समर्थन, स्वचालित सुरक्षा अपडेट और शून्य-निर्भरता ऑफ़लाइन डेवलपर टूलकिट।",
     btnDownloadApk: "नवीनतम APK डाउनलोड करें (GitHub Releases)",
     btnObtainium: "Obtainium से पृष्ठभूमि स्व-अपडेट पाएँ",
@@ -201,7 +201,7 @@ window.SHRI_I18N = {
   },
   sa: {
     locale: "sa-IN",
-    appName: "श्री अन्वेषकः",
+    appName: "श्रीराधाकृष्ण-अन्वेषकः",
     tagline: "Chromium Desktop-Android गवेषकः तथा अन्तर्जालरहितं विकासक-उपकरणजालम्",
     attribution: "श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः",
     sourceLabel: "मूलसङ्केतः (GNU AGPLv3)",
@@ -215,7 +215,7 @@ window.SHRI_I18N = {
     tabPlayground: "सजीव-प्रयोगशाला",
     tabValidator: "विस्ताराः CRX च",
     tabUtils: "विकासक-उपकरणानि",
-    heroTitle: "श्री अन्वेषकः — Chromium Desktop-Android",
+    heroTitle: "श्रीराधाकृष्ण-अन्वेषकः — Chromium Desktop-Android",
     heroDesc: "Chromium Desktop-Android (is_desktop_android = true) आधारेण निर्मितः — पूर्णानि Chrome DevTools, Chrome Web Store तथा Microsoft Edge Add-ons (.crx / .zip / unpacked) समर्थनम्, स्वचालितानि सुरक्षासंस्करणानि च।",
     btnDownloadApk: "नूतनतमं APK अवतारयतु (GitHub Releases)",
     btnObtainium: "Obtainium द्वारा स्वचालितानि अद्यतनानि प्राप्नुत",

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-# Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+# Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Queries ChromiumDash for latest Android Stable release, compares against

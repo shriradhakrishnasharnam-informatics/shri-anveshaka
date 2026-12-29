@@ -68,7 +68,7 @@ jobs:
           if [[ "${UPDATE_TYPE}" == "minor" && "${PATCH_HEALTH}" == "ok" ]]; then
             echo "==> Clean minor update (${OLD_VERSION} -> ${NEW_VERSION}); committing pin bump."
             update_pin
-            git config user.name "shri-anveshaka-bot"
+            git config user.name "shriradhakrishna-anveshaka-bot"
             git config user.email "bot@shriradhakrishnasharnam.in"
             git add chromium/chromium.pin
             git commit -m "chore(chromium): bump to ${NEW_VERSION}"
@@ -77,7 +77,7 @@ jobs:
           else
             echo "==> ${UPDATE_TYPE} update or patch conflict detected; opening/updating PR."
             BRANCH="auto-update/chromium-${NEW_VERSION}"
-            git config user.name "shri-anveshaka-bot"
+            git config user.name "shriradhakrishna-anveshaka-bot"
             git config user.email "bot@shriradhakrishnasharnam.in"
             git checkout -B "${BRANCH}"
             update_pin
