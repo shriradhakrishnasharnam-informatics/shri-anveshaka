@@ -14,8 +14,8 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/devtools/ShriDevToolsCoordinator.java
 @@ -0,0 +1,98 @@
-+// Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
-+// Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
++// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
++// Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +package org.chromium.chrome.browser.devtools;

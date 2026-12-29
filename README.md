@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icons/shriradhakrishnasharnam-informatics-logo.svg" width="180" alt="Shriradhakrishnasharnam Informatics" />
+</p>
+
 # Shri Anveshaka | श्री अन्वेषक | श्री अन्वेषकः
 
 **Privacy-Hardened Chromium Desktop-Android Browser with Native Chrome DevTools, Chrome Web Store & Microsoft Edge Add-ons (`.crx` / `.zip` / unpacked), Automated Upstream Security Updates & Offline Trilingual Developer Toolkit PWA**
