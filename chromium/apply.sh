@@ -904,4 +904,188 @@ devtools_java.write_text(java_code, encoding="utf-8")
 print("     [ok] Patched DevToolsActivity.java with translucent Half / Side / Full dock bar")
 PYEOF
 
+echo "==> Installing default Shriradhakrishna Anveshaka NTP wallpaper & pinned Shriradhakrishna Sarvam helper"
+WALLPAPER_SRC="${REPO_ROOT}/assets/wallpapers/shriradhakrishna-anveshaka-wallpaper.png"
+if [[ -f "${WALLPAPER_SRC}" ]]; then
+  mkdir -p "${RES_BASE_DIR}/drawable-nodpi"
+  cp -f "${WALLPAPER_SRC}" "${RES_BASE_DIR}/drawable-nodpi/shri_anveshaka_default_wallpaper.png"
+  python3 - "${BUILD_GN}" <<'PYEOF'
+import pathlib, sys
+build_gn = pathlib.Path(sys.argv[1])
+entry = '"java/res_base/drawable-nodpi/shri_anveshaka_default_wallpaper.png",'
+text = build_gn.read_text(encoding="utf-8")
+if entry not in text:
+    anchor = '"java/res_base/drawable/ic_launcher_round.xml",'
+    idx = text.find(anchor, text.find('android_resources("chrome_base_module_resources")'))
+    if idx != -1:
+        line_start = text.rfind("\n", 0, idx) + 1
+        indent = text[line_start:idx]
+        pos = idx + len(anchor)
+        build_gn.write_text(text[:pos] + f"\n{indent}{entry}" + text[pos:], encoding="utf-8")
+        print("     [ok] Registered shri_anveshaka_default_wallpaper.png in chrome_base_module_resources")
+else:
+    print("     [skip] Wallpaper already registered in BUILD.gn")
+PYEOF
+fi
+
+python3 - "${SRC_DIR}" <<'PYEOF'
+import pathlib, re, sys
+src = pathlib.Path(sys.argv[1])
+ntp_dir = src / "chrome/android/java/src/org/chromium/chrome/browser/ntp"
+if ntp_dir.is_dir():
+    helper_java = ntp_dir / "ShriHomeSanctuary.java"
+    helper_java.write_text("""// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
+// Founder: B. R. Shriradhakrishnasharnam
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package org.chromium.chrome.browser.ntp;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * Attaches the pinned Shriradhakrishna Sarvam portal card, AGPLv3 attribution bar,
+ * and serene default Shriradhakrishna Anveshaka wallpaper strictly BELOW the license block
+ * (never overlaying or obstructing the pinned portal card).
+ */
+public final class ShriHomeSanctuary {
+    public static final String SARVAM_PORTAL_TITLE = "Shriradhakrishna Sarvam";
+    public static final String SARVAM_PORTAL_URL = "https://shriradhakrishnasharnam-informatics.github.io/";
+    public static final String SOURCE_URL = "https://github.com/shriradhakrishnasharnam-informatics/shriradhakrishna-anveshaka";
+    private static final String TAG = "shri_home_sanctuary";
+
+    private ShriHomeSanctuary() {}
+
+    public static void attachBelowContent(ViewGroup ntpContainer) {
+        if (ntpContainer == null || ntpContainer.findViewWithTag(TAG) != null) return;
+        Context ctx = ntpContainer.getContext();
+        float d = ctx.getResources().getDisplayMetrics().density;
+
+        LinearLayout root = new LinearLayout(ctx);
+        root.setTag(TAG);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setPadding(Math.round(16 * d), Math.round(16 * d), Math.round(16 * d), Math.round(28 * d));
+
+        // 1. Pinned Shriradhakrishna Sarvam Portal card
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(Math.round(16 * d), Math.round(12 * d), Math.round(16 * d), Math.round(12 * d));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(16 * d);
+        bg.setColor(Color.parseColor("#14223B"));
+        bg.setStroke(Math.max(1, Math.round(1.2f * d)), Color.parseColor("#F2C45A"));
+        card.setBackground(bg);
+        card.setOnClickListener(v -> openUrl(ctx, SARVAM_PORTAL_URL));
+
+        TextView title = new TextView(ctx);
+        title.setText(SARVAM_PORTAL_TITLE);
+        title.setTextColor(Color.parseColor("#FFF6D5"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        title.setTypeface(title.getTypeface(), Typeface.BOLD);
+        card.addView(title);
+
+        TextView sub = new TextView(ctx);
+        sub.setText("shriradhakrishnasharnam-informatics.github.io");
+        sub.setTextColor(Color.parseColor("#CBD5E1"));
+        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        card.addView(sub);
+
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.bottomMargin = Math.round(16 * d);
+        root.addView(card, cardLp);
+
+        // 2. Attribution & AGPLv3 source link (above wallpaper!)
+        TextView attr = new TextView(ctx);
+        attr.setText("A Shriradhakrishnasharnam Informatics Initiative");
+        attr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        attr.setGravity(Gravity.CENTER);
+        root.addView(attr);
+
+        TextView srcLink = new TextView(ctx);
+        srcLink.setText("Source Code (GNU AGPLv3)");
+        srcLink.setTextColor(Color.parseColor("#2563EB"));
+        srcLink.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        srcLink.setPadding(0, Math.round(4 * d), 0, Math.round(14 * d));
+        srcLink.setGravity(Gravity.CENTER);
+        srcLink.setOnClickListener(v -> openUrl(ctx, SOURCE_URL));
+        root.addView(srcLink);
+
+        // 3. Default Shriradhakrishna Anveshaka wallpaper cleanly BELOW AGPL block
+        int resId = ctx.getResources().getIdentifier(
+                "shri_anveshaka_default_wallpaper", "drawable", ctx.getPackageName());
+        if (resId != 0) {
+            ImageView img = new ImageView(ctx);
+            img.setImageResource(resId);
+            img.setAdjustViewBounds(true);
+            img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            img.setContentDescription("Shriradhakrishna Anveshaka Wallpaper");
+            LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            imgLp.gravity = Gravity.CENTER_HORIZONTAL;
+            root.addView(img, imgLp);
+        }
+
+        ntpContainer.addView(root, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private static void openUrl(Context ctx, String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.setPackage(ctx.getPackageName());
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Throwable ignored) {}
+    }
+}
+""", encoding="utf-8")
+    print("     [ok] Wrote ShriHomeSanctuary.java")
+
+    gni = src / "chrome/android/chrome_java_sources.gni"
+    gni_entry = '"java/src/org/chromium/chrome/browser/ntp/ShriHomeSanctuary.java",'
+    if gni.is_file():
+        gni_text = gni.read_text(encoding="utf-8")
+        if gni_entry not in gni_text:
+            anchor = '"java/src/org/chromium/chrome/browser/ntp/NewTabPageLayout.java",'
+            idx = gni_text.find(anchor)
+            if idx != -1:
+                ls = gni_text.rfind("\n", 0, idx) + 1
+                ind = gni_text[ls:idx]
+                pos = idx + len(anchor)
+                gni.write_text(gni_text[:pos] + f"\n{ind}{gni_entry}" + gni_text[pos:], encoding="utf-8")
+                print("     [ok] Registered ShriHomeSanctuary.java in chrome_java_sources.gni")
+
+    ntp_layout = ntp_dir / "NewTabPageLayout.java"
+    if ntp_layout.is_file():
+        code = ntp_layout.read_text(encoding="utf-8")
+        if "ShriHomeSanctuary.attachBelowContent" not in code:
+            patched = re.sub(
+                r'(protected\s+void\s+onFinishInflate\s*\(\s*\)\s*\{\s*super\.onFinishInflate\(\);\s*)',
+                r'\1ShriHomeSanctuary.attachBelowContent(this);\n        ',
+                code,
+                count=1,
+            )
+            if patched != code:
+                ntp_layout.write_text(patched, encoding="utf-8")
+                print("     [ok] Hooked ShriHomeSanctuary into NewTabPageLayout.onFinishInflate()")
+            else:
+                print("     [warn] Could not auto-hook NewTabPageLayout.onFinishInflate(); verify manually")
+else:
+    print("     [skip] NTP directory not present in checkout")
+PYEOF
+
 echo "==> Shriradhakrishna Anveshaka patch application complete."

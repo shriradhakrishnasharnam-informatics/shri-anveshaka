@@ -497,6 +497,84 @@ footer a:hover {
   margin-top: 6px;
 }
 
+.sarvam-pin-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 480px;
+  margin: 0 auto 18px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  text-decoration: none;
+  color: inherit;
+  background: var(--surface, var(--card-bg, #ffffff));
+  border: 1.5px solid #2b4c7e;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sarvam-pin-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+}
+
+.sarvam-pin-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1b365d, #3b6ea5);
+  color: #fff6d5;
+  flex-shrink: 0;
+}
+
+.sarvam-pin-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.sarvam-pin-body strong {
+  font-size: 0.98rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sarvam-pin-body small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sarvam-pin-arrow {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.wallpaper-showcase {
+  max-width: 640px;
+  margin: 18px auto 34px;
+  padding: 0 16px;
+}
+
+.wallpaper-showcase img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  box-shadow: 0 12px 32px rgba(8, 18, 38, 0.25);
+}
+
+html[data-theme="grayscale"] .wallpaper-showcase img {
+  filter: grayscale(100%) contrast(1.06);
+}
+
 @media (max-width: 640px) {
   .topbar {
     padding: 10px 12px;

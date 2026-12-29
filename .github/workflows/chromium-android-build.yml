@@ -168,6 +168,7 @@ jobs:
 
             - Native **full Chrome DevTools** (split-screen on tablets, dedicated tab on phones)
             - Native **Chrome Web Store + Microsoft Edge Add-ons** (`.crx` / `.zip` / unpacked)
+            - Pinned **Shriradhakrishna Sarvam** portal & built-in default **Shriradhakrishna Anveshaka** wallpaper below the AGPLv3 attribution block
             - Hardened privacy defaults, zero telemetry, 1-tap Session Purge
             - Verify integrity locally using `SHA256SUMS.txt` or the [Web Companion PWA](https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-anveshaka/)
 
