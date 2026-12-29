@@ -2,10 +2,6 @@
   <img src="./assets/icons/shriradhakrishna-anveshaka-logo.svg" width="144" height="144" alt="shriradhakrishna-anveshaka" />
 </p>
 
-<p align="center">
-  <img src="assets/icons/shriradhakrishna-anveshaka-icon.svg" width="96" height="96" alt="Shriradhakrishna Anveshaka" />
-</p>
-
 # Shriradhakrishna Anveshaka | श्रीराधाकृष्ण अन्वेषक | श्रीराधाकृष्ण-अन्वेषकः
 ## Shriradhakrishna Anveshaka — Chromium Browser
 
