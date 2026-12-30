@@ -366,9 +366,22 @@ hdr_idx = text.find(target_hdr)
 if hdr_idx == -1:
     sys.exit(f"ERROR: {target_hdr} not found in {build_gn}")
 
-# Scope checks strictly within the chrome_base_module_resources target block
-target_end = text.find("\n}\n", hdr_idx)
-block_end = target_end if target_end != -1 else len(text)
+# Scope checks strictly within the chrome_base_module_resources target block using brace depth
+brace_start = text.find("{", hdr_idx)
+if brace_start == -1:
+    sys.exit(f"ERROR: Opening brace not found for {target_hdr} in {build_gn}")
+depth = 0
+block_end = len(text)
+for pos_i in range(brace_start, len(text)):
+    ch = text[pos_i]
+    if ch == "{":
+        depth += 1
+    elif ch == "}":
+        depth -= 1
+        if depth == 0:
+            block_end = pos_i + 1
+            break
+
 anchor_idx = text.find(anchor, hdr_idx, block_end)
 if anchor_idx == -1:
     sys.exit(f"ERROR: {anchor} not found under {target_hdr} in {build_gn}")
@@ -393,17 +406,26 @@ if to_add:
     text = text[:insert_pos] + insertion + text[insert_pos:]
     build_gn.write_text(text, encoding="utf-8")
     print(f"     [ok] Registered {len(to_add)} resource(s) in chrome_base_module_resources")
+    block_end += len(insertion)
 else:
     print("     [skip] Resources already registered in chrome_base_module_resources")
 
-# Final guard: ensure zero entries missing from chrome_base_module_resources
-new_end = text.find("\n}\n", hdr_idx)
-final_block = text[hdr_idx:(new_end if new_end != -1 else len(text))]
+# Final guard: ensure zero added entries missing or mistakenly placed under res_chromium_base
+final_block = text[hdr_idx:block_end]
 for entry in entries:
     if entry not in final_block:
         sys.exit(f"ERROR: {entry} missing from {target_hdr}")
-if "res_chromium_base" in final_block:
-    sys.exit(f"ERROR: res_chromium_base entry must not be mixed into {target_hdr}")
+    bad = entry.replace("java/res_base/", "java/res_chromium_base/")
+    if bad in final_block:
+        sys.exit(f"ERROR: {bad} must not be placed inside {target_hdr}")
+for line in final_block.splitlines():
+    stripped = line.strip()
+    if stripped.startswith("#"):
+        continue
+    if "res_chromium_base/" in stripped and any(
+        tok in stripped for tok in ("shriradhakrishna_anveshaka_app_name", "ic_launcher_")
+    ):
+        sys.exit(f"ERROR: Branded res_chromium_base entry must not be mixed into {target_hdr}: {stripped}")
 print("     [ok] Pre-flight XML, @drawable/@mipmap ref, and BUILD.gn target checks passed")
 PYEOF
 
