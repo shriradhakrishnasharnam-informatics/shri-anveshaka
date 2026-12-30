@@ -51,19 +51,20 @@ rmdir --ignore-fail-on-non-empty \
   "${RES_CHROMIUM_DIR}/values-hi" \
   "${RES_CHROMIUM_DIR}/values-sa" 2>/dev/null || true
 
-# Locate master SVG
-MASTER_SVG="${ICON_DIR}/shriradhakrishna-anveshaka-icon.svg"
+# Locate authoritative official SVG logo
+MASTER_SVG="${ICON_DIR}/shriradhakrishna-anveshaka-logo.svg"
 if [[ ! -f "${MASTER_SVG}" ]]; then
-  echo "ERROR: Missing master SVG in ${ICON_DIR} (expected shriradhakrishna-anveshaka-icon.svg)" >&2
+  echo "ERROR: Missing authoritative official logo SVG in ${ICON_DIR} (expected shriradhakrishna-anveshaka-logo.svg)" >&2
   exit 1
 fi
 
-echo "==> Installing adaptive vector icons into res_base"
+echo "==> Installing adaptive vector icons (including ic_launcher_monochrome.xml) into res_base"
 for required_icon in \
   ic_launcher.xml \
   ic_launcher_round.xml \
   ic_launcher_background.xml \
-  ic_launcher_foreground.xml; do
+  ic_launcher_foreground.xml \
+  ic_launcher_monochrome.xml; do
   if [[ ! -f "${ICON_DIR}/${required_icon}" ]]; then
     echo "ERROR: Required icon XML missing: ${ICON_DIR}/${required_icon}" >&2
     exit 1
@@ -75,11 +76,12 @@ cp -f "${ICON_DIR}/ic_launcher.xml" "${RES_BASE_DIR}/drawable/ic_launcher.xml"
 cp -f "${ICON_DIR}/ic_launcher_round.xml" "${RES_BASE_DIR}/drawable/ic_launcher_round.xml"
 cp -f "${ICON_DIR}/ic_launcher_background.xml" "${RES_BASE_DIR}/drawable/ic_launcher_background.xml"
 cp -f "${ICON_DIR}/ic_launcher_foreground.xml" "${RES_BASE_DIR}/drawable/ic_launcher_foreground.xml"
+cp -f "${ICON_DIR}/ic_launcher_monochrome.xml" "${RES_BASE_DIR}/drawable/ic_launcher_monochrome.xml"
 
 if [[ -f "${RES_CHROMIUM_BASE_DIR}/drawable/themed_app_icon.xml" ]]; then
-  cp -f "${ICON_DIR}/ic_launcher_foreground.xml" "${RES_CHROMIUM_BASE_DIR}/drawable/themed_app_icon.xml"
+  cp -f "${ICON_DIR}/ic_launcher_monochrome.xml" "${RES_CHROMIUM_BASE_DIR}/drawable/themed_app_icon.xml"
 fi
-echo "     [ok] Installed all 4 adaptive launcher icon XMLs into ${RES_BASE_DIR}/drawable"
+echo "     [ok] Installed all 5 adaptive launcher icon XMLs (incl. ic_launcher_monochrome.xml) into ${RES_BASE_DIR}/drawable"
 
 echo "==> Rendering $(basename "${MASTER_SVG}") across every Android, FRE, Omnibox, WebUI, and Chromium logo"
 if ! command -v rsvg-convert >/dev/null 2>&1; then
@@ -135,15 +137,12 @@ def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
     render_svg_text(wrapper, w, h, out_png)
 
 def render_gradient_bg(w: int, h: int, out_png: pathlib.Path):
-    cx = w * 0.38
-    cy = h * 0.26
-    r = max(w, h) * 0.84
     bg_svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
-        f'<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}">'
-        f'<stop offset="0" stop-color="#302218"/><stop offset="0.55" stop-color="#221710"/>'
-        f'<stop offset="1" stop-color="#140D09"/>'
-        f'</radialGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/></svg>'
+        f'<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{w}" y2="{h}">'
+        f'<stop offset="0" stop-color="#FFA000"/><stop offset="0.4" stop-color="#EF5316"/>'
+        f'<stop offset="0.75" stop-color="#C62839"/><stop offset="1" stop-color="#6E1250"/>'
+        f'</linearGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/></svg>'
     )
     render_svg_text(bg_svg, w, h, out_png)
 
@@ -322,6 +321,7 @@ xml_files = [
     res_base / "drawable/ic_launcher_round.xml",
     res_base / "drawable/ic_launcher_background.xml",
     res_base / "drawable/ic_launcher_foreground.xml",
+    res_base / "drawable/ic_launcher_monochrome.xml",
     res_base / "values/shriradhakrishna_anveshaka_app_name.xml",
     res_base / "values-hi/shriradhakrishna_anveshaka_app_name.xml",
     res_base / "values-sa/shriradhakrishna_anveshaka_app_name.xml",
@@ -333,6 +333,13 @@ for f in xml_files:
 available_drawables = {
     p.stem for p in (res_base / "drawable").iterdir() if p.is_file()
 }
+available_mipmaps = {
+    p.stem
+    for d in res_base.glob("mipmap*")
+    if d.is_dir()
+    for p in d.iterdir()
+    if p.is_file()
+}
 for launcher in xml_files[:2]:
     xml_text = launcher.read_text(encoding="utf-8")
     for ref in re.findall(r"@drawable/([A-Za-z0-9_]+)", xml_text):
@@ -340,6 +347,12 @@ for launcher in xml_files[:2]:
             sys.exit(
                 f"ERROR: {launcher.name} references @drawable/{ref}, which was not found "
                 f"in {res_base / 'drawable'}"
+            )
+    for ref in re.findall(r"@mipmap/([A-Za-z0-9_]+)", xml_text):
+        if ref not in available_mipmaps:
+            sys.exit(
+                f"ERROR: {launcher.name} references @mipmap/{ref}, which was not found "
+                f"under {res_base / 'mipmap*'}"
             )
 
 if not build_gn.is_file():
@@ -353,13 +366,17 @@ hdr_idx = text.find(target_hdr)
 if hdr_idx == -1:
     sys.exit(f"ERROR: {target_hdr} not found in {build_gn}")
 
-anchor_idx = text.find(anchor, hdr_idx)
+# Scope checks strictly within the chrome_base_module_resources target block
+target_end = text.find("\n}\n", hdr_idx)
+block_end = target_end if target_end != -1 else len(text)
+anchor_idx = text.find(anchor, hdr_idx, block_end)
 if anchor_idx == -1:
     sys.exit(f"ERROR: {anchor} not found under {target_hdr} in {build_gn}")
 
 entries = [
     '"java/res_base/drawable/ic_launcher_background.xml",',
     '"java/res_base/drawable/ic_launcher_foreground.xml",',
+    '"java/res_base/drawable/ic_launcher_monochrome.xml",',
     '"java/res_base/values/shriradhakrishna_anveshaka_app_name.xml",',
     '"java/res_base/values-hi/shriradhakrishna_anveshaka_app_name.xml",',
     '"java/res_base/values-sa/shriradhakrishna_anveshaka_app_name.xml",',
@@ -369,7 +386,8 @@ line_start = text.rfind("\n", 0, anchor_idx) + 1
 indent = text[line_start:anchor_idx]
 insert_pos = anchor_idx + len(anchor)
 
-to_add = [entry for entry in entries if entry not in text]
+block_text = text[hdr_idx:block_end]
+to_add = [entry for entry in entries if entry not in block_text]
 if to_add:
     insertion = "".join(f"\n{indent}{entry}" for entry in to_add)
     text = text[:insert_pos] + insertion + text[insert_pos:]
@@ -377,6 +395,16 @@ if to_add:
     print(f"     [ok] Registered {len(to_add)} resource(s) in chrome_base_module_resources")
 else:
     print("     [skip] Resources already registered in chrome_base_module_resources")
+
+# Final guard: ensure zero entries missing from chrome_base_module_resources
+new_end = text.find("\n}\n", hdr_idx)
+final_block = text[hdr_idx:(new_end if new_end != -1 else len(text))]
+for entry in entries:
+    if entry not in final_block:
+        sys.exit(f"ERROR: {entry} missing from {target_hdr}")
+if "res_chromium_base" in final_block:
+    sys.exit(f"ERROR: res_chromium_base entry must not be mixed into {target_hdr}")
+print("     [ok] Pre-flight XML, @drawable/@mipmap ref, and BUILD.gn target checks passed")
 PYEOF
 
 echo "==> Rebranding in-app strings (About, Version, FRE, Legal) and disabling Discover Feed"
@@ -924,34 +952,38 @@ devtools_java.write_text(java_code, encoding="utf-8")
 print("     [ok] Patched DevToolsActivity.java with translucent Half / Side / Full dock bar")
 PYEOF
 
-echo "==> Installing seamless light/dark Shriradhakrishna NTP artwork & pinned Shriradhakrishna Sarvam helper"
-LIGHT_WP="${REPO_ROOT}/assets/wallpapers/shriradhakrishna_light.webp"
-DARK_WP="${REPO_ROOT}/assets/wallpapers/shriradhakrishna_dark.webp"
-if [[ -f "${LIGHT_WP}" && -f "${DARK_WP}" ]]; then
+echo "==> Installing official transparent Shriradhakrishna NTP artwork & pinned Shriradhakrishna Sarvam helper"
+TRANS_WP="${REPO_ROOT}/assets/wallpapers/shriradhakrishna_transparent.webp"
+if [[ -f "${TRANS_WP}" ]]; then
   mkdir -p "${RES_BASE_DIR}/drawable-nodpi"
-  cp -f "${LIGHT_WP}" "${RES_BASE_DIR}/drawable-nodpi/shriradhakrishna_light.webp"
-  cp -f "${DARK_WP}" "${RES_BASE_DIR}/drawable-nodpi/shriradhakrishna_dark.webp"
+  rm -f \
+    "${RES_BASE_DIR}/drawable-nodpi/shriradhakrishna_light.webp" \
+    "${RES_BASE_DIR}/drawable-nodpi/shriradhakrishna_dark.webp"
+  cp -f "${TRANS_WP}" "${RES_BASE_DIR}/drawable-nodpi/shriradhakrishna_transparent.webp"
   python3 - "${BUILD_GN}" <<'PYEOF'
 import pathlib, sys
 build_gn = pathlib.Path(sys.argv[1])
 text = build_gn.read_text(encoding="utf-8")
-entries = [
+for stale in (
     '"java/res_base/drawable-nodpi/shriradhakrishna_light.webp",',
     '"java/res_base/drawable-nodpi/shriradhakrishna_dark.webp",',
-]
+):
+    text = text.replace(f"\n        {stale}", "").replace(f"\n    {stale}", "").replace(stale, "")
+entry = '"java/res_base/drawable-nodpi/shriradhakrishna_transparent.webp",'
 anchor = '"java/res_base/drawable/ic_launcher_round.xml",'
-idx = text.find(anchor, text.find('android_resources("chrome_base_module_resources")'))
+hdr_idx = text.find('android_resources("chrome_base_module_resources")')
+idx = text.find(anchor, hdr_idx) if hdr_idx != -1 else -1
 if idx != -1:
     line_start = text.rfind("\n", 0, idx) + 1
     indent = text[line_start:idx]
     pos = idx + len(anchor)
-    to_add = [e for e in entries if e not in text]
-    if to_add:
-        text = text[:pos] + "".join(f"\n{indent}{e}" for e in to_add) + text[pos:]
+    if entry not in text[hdr_idx:]:
+        text = text[:pos] + f"\n{indent}{entry}" + text[pos:]
         build_gn.write_text(text, encoding="utf-8")
-        print(f"     [ok] Registered {len(to_add)} seamless wallpaper asset(s) in chrome_base_module_resources")
+        print("     [ok] Registered shriradhakrishna_transparent.webp in chrome_base_module_resources")
     else:
-        print("     [skip] Seamless wallpapers already registered in BUILD.gn")
+        build_gn.write_text(text, encoding="utf-8")
+        print("     [skip] shriradhakrishna_transparent.webp already registered in BUILD.gn")
 PYEOF
 fi
 
@@ -980,15 +1012,17 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
  * Attaches the pinned Shriradhakrishna Sarvam portal card, Official Portal link,
- * AGPLv3 attribution bar, and seamless light (#fdf8f2) / dark (#160e0a) blended
- * Shriradhakrishna sanctuary artwork strictly BELOW the license block.
+ * AGPLv3 attribution bar, and seamless transparent Shriradhakrishna sanctuary artwork
+ * blended over subtle radial auras matching Light (#fdf8f2) and Dark (#160e0a) themes.
  */
 public final class ShriradhakrishnaHomeSanctuary {
     public static final String SARVAM_PORTAL_TITLE = "Shriradhakrishna Sarvam";
@@ -1009,6 +1043,7 @@ public final class ShriradhakrishnaHomeSanctuary {
         boolean isDark = (ctx.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         int sanctuaryBg = Color.parseColor(isDark ? "#160e0a" : "#fdf8f2");
+        int auraCenter = Color.parseColor(isDark ? "#593A1A" : "#FFF1CC");
         int textMuted = Color.parseColor(isDark ? "#D7C6BC" : "#53433B");
         int linkColor = Color.parseColor(isDark ? "#FFAB70" : "#B83B1E");
 
@@ -1017,7 +1052,7 @@ public final class ShriradhakrishnaHomeSanctuary {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setBackgroundColor(sanctuaryBg);
-        root.setPadding(Math.round(16 * d), Math.round(16 * d), Math.round(16 * d), Math.round(28 * d));
+        root.setPadding(Math.round(16 * d), Math.round(16 * d), Math.round(16 * d), 0);
 
         // 1. Pinned Shriradhakrishna Sarvam card
         LinearLayout card = new LinearLayout(ctx);
@@ -1059,7 +1094,7 @@ public final class ShriradhakrishnaHomeSanctuary {
         LinearLayout linkRow = new LinearLayout(ctx);
         linkRow.setOrientation(LinearLayout.HORIZONTAL);
         linkRow.setGravity(Gravity.CENTER);
-        linkRow.setPadding(0, Math.round(4 * d), 0, Math.round(14 * d));
+        linkRow.setPadding(0, Math.round(4 * d), 0, Math.round(10 * d));
 
         TextView srcLink = new TextView(ctx);
         srcLink.setText("Source Code (GNU AGPLv3)");
@@ -1079,19 +1114,42 @@ public final class ShriradhakrishnaHomeSanctuary {
 
         root.addView(linkRow);
 
-        // 3. Seamless blended Shriradhakrishna artwork matching #fdf8f2 / #160e0a (zero border)
-        String resName = isDark ? "shriradhakrishna_dark" : "shriradhakrishna_light";
-        int resId = ctx.getResources().getIdentifier(resName, "drawable", ctx.getPackageName());
+        // 3. Seamless transparent Shriradhakrishna artwork blended into #fdf8f2 / #160e0a (zero border/box)
+        int resId = ctx.getResources().getIdentifier("shriradhakrishna_transparent", "drawable", ctx.getPackageName());
         if (resId != 0) {
+            FrameLayout artworkWrap = new FrameLayout(ctx);
+            GradientDrawable aura = new GradientDrawable();
+            aura.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+            aura.setGradientCenter(0.5f, 0.42f);
+            aura.setGradientRadius(Math.round(320 * d));
+            aura.setColors(new int[]{auraCenter, sanctuaryBg});
+            artworkWrap.setBackground(aura);
+
             ImageView img = new ImageView(ctx);
             img.setImageResource(resId);
             img.setAdjustViewBounds(true);
             img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            img.setContentDescription("Shriradhakrishna Anveshaka Sanctuary Artwork");
-            LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(
+            img.setContentDescription("Shriradhakrishna Sanctuary Transparent Wallpaper");
+            FrameLayout.LayoutParams imgLp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            imgLp.gravity = Gravity.CENTER_HORIZONTAL;
-            root.addView(img, imgLp);
+            imgLp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
+            artworkWrap.addView(img, imgLp);
+
+            // Soft bottom-edge alpha feather dissolving effortlessly into solid theme background
+            View feather = new View(ctx);
+            GradientDrawable fade = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{Color.TRANSPARENT, sanctuaryBg});
+            feather.setBackground(fade);
+            FrameLayout.LayoutParams fLp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Math.round(48 * d));
+            fLp.gravity = Gravity.BOTTOM;
+            artworkWrap.addView(feather, fLp);
+
+            LinearLayout.LayoutParams wrapLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            wrapLp.gravity = Gravity.CENTER_HORIZONTAL;
+            root.addView(artworkWrap, wrapLp);
         }
 
         ntpContainer.addView(root, new ViewGroup.LayoutParams(
@@ -1108,7 +1166,7 @@ public final class ShriradhakrishnaHomeSanctuary {
     }
 }
 """, encoding="utf-8")
-    print("     [ok] Wrote ShriradhakrishnaHomeSanctuary.java")
+    print("     [ok] Wrote ShriradhakrishnaHomeSanctuary.java (transparent radial-blended wallpaper)")
 
     gni = src / "chrome/android/chrome_java_sources.gni"
     gni_entry = '"java/src/org/chromium/chrome/browser/ntp/ShriradhakrishnaHomeSanctuary.java",'
