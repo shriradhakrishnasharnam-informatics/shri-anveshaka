@@ -6,7 +6,7 @@
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
  */
 
-const CACHE_VERSION = "shriradhakrishna-anveshaka-v3.0.0";
+const CACHE_VERSION = "shriradhakrishna-anveshaka-v3.1.0";
 const CORE_ASSETS = [
   "./",
   "./index.html",

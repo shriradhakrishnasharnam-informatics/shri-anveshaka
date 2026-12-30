@@ -1,7 +1,7 @@
 From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
 Subject: [PATCH 03/05] Dual-store extensions: Chrome Web Store + Microsoft Edge Add-ons
 
-Adds ShriDualStoreExtensionBridge enabling:
+Adds ShriradhakrishnaDualStoreExtensionBridge enabling:
   1. Selective desktop User-Agent override solely on chromewebstore.google.com
      and microsoftedge.microsoft.com/addons so install buttons stay visible.
   2. Direct signed .crx resolution from both Chrome Web Store and Microsoft Edge
@@ -13,19 +13,20 @@ Adds ShriDualStoreExtensionBridge enabling:
 License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 ---
 --- /dev/null
-+++ b/chrome/browser/extensions/shri_dual_store_bridge.h
-@@ -0,0 +1,41 @@
++++ b/chrome/browser/extensions/shriradhakrishna_dual_store_bridge.h
+@@ -0,0 +1,42 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
 +// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
++// Founder: B. R. Shriradhakrishnasharnam
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
-+#ifndef CHROME_BROWSER_EXTENSIONS_SHRI_DUAL_STORE_BRIDGE_H_
-+#define CHROME_BROWSER_EXTENSIONS_SHRI_DUAL_STORE_BRIDGE_H_
++#ifndef CHROME_BROWSER_EXTENSIONS_SHRIRADHAKRISHNA_DUAL_STORE_BRIDGE_H_
++#define CHROME_BROWSER_EXTENSIONS_SHRIRADHAKRISHNA_DUAL_STORE_BRIDGE_H_
 +
 +#include <string>
 +#include <string_view>
 +
-+namespace shri::extensions {
++namespace shriradhakrishna::extensions {
 +
 +enum class ExtensionStore {
 +  kUnknown,
@@ -53,22 +54,23 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +                              std::string_view extension_id,
 +                              std::string_view chromium_version = "159.0.8154.112");
 +
-+}  // namespace shri::extensions
++}  // namespace shriradhakrishna::extensions
 +
-+#endif  // CHROME_BROWSER_EXTENSIONS_SHRI_DUAL_STORE_BRIDGE_H_
++#endif  // CHROME_BROWSER_EXTENSIONS_SHRIRADHAKRISHNA_DUAL_STORE_BRIDGE_H_
 --- /dev/null
-+++ b/chrome/browser/extensions/shri_dual_store_bridge.cc
-@@ -0,0 +1,86 @@
++++ b/chrome/browser/extensions/shriradhakrishna_dual_store_bridge.cc
+@@ -0,0 +1,87 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
 +// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
++// Founder: B. R. Shriradhakrishnasharnam
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
-+#include "chrome/browser/extensions/shri_dual_store_bridge.h"
++#include "chrome/browser/extensions/shriradhakrishna_dual_store_bridge.h"
 +
 +#include <algorithm>
 +#include <cctype>
 +
-+namespace shri::extensions {
++namespace shriradhakrishna::extensions {
 +namespace {
 +
 +bool IsValidExtensionId(std::string_view candidate) {
@@ -144,4 +146,4 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +         "&acceptformat=crx2,crx3&x=id%3D" + std::string(extension_id) + "%26uc";
 +}
 +
-+}  // namespace shri::extensions
++}  // namespace shriradhakrishna::extensions

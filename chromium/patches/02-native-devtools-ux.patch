@@ -1,7 +1,7 @@
 From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
-Subject: [PATCH 02/05] Native desktop-grade Chrome DevTools UX for tablets and phones
+Subject: [PATCH 02/05] Native desktop-grade Shriradhakrishna DevTools UX for tablets and phones
 
-Adds ShriDevToolsCoordinator exposing Chromium's bundled full Chrome DevTools
+Adds ShriradhakrishnaDevToolsCoordinator exposing Chromium's bundled full DevTools
 frontend (Elements, Console, Sources, Network, Performance, Memory, Application,
 Security, Lighthouse, Recorder, and chrome://inspect):
   - Tablets / landscape (sw600dp+): resizable docked bottom or side split-screen
@@ -12,10 +12,11 @@ Security, Lighthouse, Recorder, and chrome://inspect):
 License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 ---
 --- /dev/null
-+++ b/chrome/android/java/src/org/chromium/chrome/browser/devtools/ShriDevToolsCoordinator.java
-@@ -0,0 +1,98 @@
++++ b/chrome/android/java/src/org/chromium/chrome/browser/devtools/ShriradhakrishnaDevToolsCoordinator.java
+@@ -0,0 +1,99 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
 +// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
++// Founder: B. R. Shriradhakrishnasharnam
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +package org.chromium.chrome.browser.devtools;
@@ -25,13 +26,13 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +import org.chromium.content_public.browser.WebContents;
 +
 +/**
-+ * Coordinates Shriradhakrishna Anveshaka's native Chrome DevTools presentation across
-+ * smartphones and Android tablets (sw600dp+).
++ * Coordinates Shriradhakrishna Anveshaka's native Shriradhakrishna DevTools presentation
++ * across smartphones and Android tablets (sw600dp+).
 + *
 + * Uses Chromium's bundled chrome://inspect and DevTools frontend target URLs
 + * directly — zero remote relays, zero telemetry, 100% offline-capable.
 + */
-+public class ShriDevToolsCoordinator {
++public class ShriradhakrishnaDevToolsCoordinator {
 +    public enum DockMode {
 +        SIDE_SPLIT,
 +        BOTTOM_SPLIT,
@@ -58,7 +59,7 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +
 +    /**
 +     * Selects docked split-screen on tablets (sw600dp+) and dedicated tab on
-+     * smartphones so the full Chrome DevTools UI stays legible and ergonomic.
++     * smartphones so the full Shriradhakrishna DevTools UI stays legible and ergonomic.
 +     */
 +    public DockMode resolveDefaultDockMode(Context context) {
 +        return isTabletLayout(context) ? DockMode.SIDE_SPLIT : DockMode.DEDICATED_TAB;

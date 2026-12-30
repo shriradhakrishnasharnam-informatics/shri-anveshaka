@@ -28,8 +28,8 @@ Pursuant to **Section 7(e)** of the GNU Affero General Public License v3.0, this
 The following names, titles, and assets remain the exclusive property of **Shriradhakrishnasharnam Informatics**:
 
 - **"Shriradhakrishnasharnam Informatics"** and its trilingual initiative taglines
-- **"Shriradhakrishna Panchangam"**, **"Shriradhakrishna Pratispardha"**, **"Shriradhakrishna Karyalaya"**, **"Shriradhakrishna Vittam"**, **"Shriradhakrishna Aarogyam"**, **"Shriradhakrishna Anveshaka"**, **"Shriradhakrishna Sanganaka"**, **"Shri Sadhana"**, **"Shriradhakrishna Sarvam"**, and all future **"Shri"** ecosystem product names
-- The Devanagari **"श्री"** emblem, saffron-vermilion badge favicon (`docs/favicon.svg`), Android adaptive/mipmap icons (`assets/icons/`), and associated iconography
+- **"Shriradhakrishna Panchangam"**, **"Shriradhakrishna Pratispardha"**, **"Shriradhakrishna Karyalaya"**, **"Shriradhakrishna Vittam"**, **"Shriradhakrishna Aarogyam"**, **"Shriradhakrishna Anveshaka"**, **"Shriradhakrishna Sanganaka"**, **"Shriradhakrishna Sadhana"**, **"Shriradhakrishna Sarvam"**, and all future **"Shriradhakrishna"** ecosystem product names
+- The **Shriradhakrishnasharnam Informatics** emblem, **Shriradhakrishna Anveshaka** lotus icons (`docs/favicon.svg`, `assets/icons/`), and associated iconography
 
 Third-party forks, modified builds, or independent network deployments must remove these brand assets and use distinct naming so as not to imply official affiliation, sponsorship, or endorsement by Shriradhakrishnasharnam Informatics.
 

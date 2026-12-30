@@ -39,8 +39,11 @@ RES_CHROMIUM_DIR="${SRC_DIR}/chrome/android/java/res_chromium"
 RES_CHROMIUM_BASE_DIR="${SRC_DIR}/chrome/android/java/res_chromium_base"
 BUILD_GN="${SRC_DIR}/chrome/android/BUILD.gn"
 
-# Remove unlisted shri_branding.xml files from res_chromium/ created by patch 01
+# Remove unlisted branding XML files from res_chromium/ created by patch 01
 rm -f \
+  "${RES_CHROMIUM_DIR}/values/shriradhakrishna_branding.xml" \
+  "${RES_CHROMIUM_DIR}/values-hi/shriradhakrishna_branding.xml" \
+  "${RES_CHROMIUM_DIR}/values-sa/shriradhakrishna_branding.xml" \
   "${RES_CHROMIUM_DIR}/values/shri_branding.xml" \
   "${RES_CHROMIUM_DIR}/values-hi/shri_branding.xml" \
   "${RES_CHROMIUM_DIR}/values-sa/shri_branding.xml"
@@ -49,16 +52,8 @@ rmdir --ignore-fail-on-non-empty \
   "${RES_CHROMIUM_DIR}/values-sa" 2>/dev/null || true
 
 # Locate master SVG
-MASTER_SVG=""
-for candidate in \
-  "${ICON_DIR}/shriradhakrishna-anveshaka-icon.svg" \
-  "${ICON_DIR}/shri_anveshaka.svg"; do
-  if [[ -f "${candidate}" ]]; then
-    MASTER_SVG="${candidate}"
-    break
-  fi
-done
-if [[ -z "${MASTER_SVG}" ]]; then
+MASTER_SVG="${ICON_DIR}/shriradhakrishna-anveshaka-icon.svg"
+if [[ ! -f "${MASTER_SVG}" ]]; then
   echo "ERROR: Missing master SVG in ${ICON_DIR} (expected shriradhakrishna-anveshaka-icon.svg)" >&2
   exit 1
 fi
@@ -104,8 +99,9 @@ import tempfile
 src = pathlib.Path(sys.argv[1])
 svg_path = pathlib.Path(sys.argv[2])
 svg_raw = svg_path.read_text(encoding="utf-8")
-fg_svg_raw = re.sub(r'<circle[^>]*fill="url\(#g\)"[^>]*/>', '', svg_raw)
-ACCENT_HEX = "#FFA000"
+fg_svg_raw = re.sub(r'<circle[^>]*fill="url\(#(?:g|bg)\)"[^>]*/>', '', svg_raw)
+fg_svg_raw = re.sub(r'<circle[^>]*stroke="url\(#gold\)"[^>]*/>', '', fg_svg_raw)
+ACCENT_HEX = "#F7D374"
 
 def png_size(path: pathlib.Path):
     data = path.read_bytes()
@@ -123,7 +119,7 @@ def render_svg_text(svg_text: str, w: int, h: int, out_png: pathlib.Path):
         )
 
 def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
-    inner = max(1, round(min(w, h) * 0.68))
+    inner = max(1, round(min(w, h) * 0.66))
     ox = (w - inner) / 2.0
     oy = (h - inner) / 2.0
     with tempfile.NamedTemporaryFile(suffix=".png", delete=True) as tmp_png:
@@ -139,12 +135,15 @@ def render_padded_adaptive_fg(w: int, h: int, out_png: pathlib.Path):
     render_svg_text(wrapper, w, h, out_png)
 
 def render_gradient_bg(w: int, h: int, out_png: pathlib.Path):
+    cx = w * 0.38
+    cy = h * 0.26
+    r = max(w, h) * 0.84
     bg_svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
-        f'<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{w}" y2="{h}">'
-        f'<stop offset="0" stop-color="#FFA000"/><stop offset="0.4" stop-color="#EF5316"/>'
-        f'<stop offset="0.75" stop-color="#C62839"/><stop offset="1" stop-color="#6E1250"/>'
-        f'</linearGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/></svg>'
+        f'<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}">'
+        f'<stop offset="0" stop-color="#302218"/><stop offset="0.55" stop-color="#221710"/>'
+        f'<stop offset="1" stop-color="#140D09"/>'
+        f'</radialGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/></svg>'
     )
     render_svg_text(bg_svg, w, h, out_png)
 
@@ -280,22 +279,35 @@ else
   exit 1
 fi
 
-mkdir -p "${RES_BASE_DIR}/values-hi" "${RES_BASE_DIR}/values-sa"
-cat > "${RES_BASE_DIR}/values-hi/shri_anveshaka_app_name.xml" <<'EOF'
+mkdir -p "${RES_BASE_DIR}/values" "${RES_BASE_DIR}/values-hi" "${RES_BASE_DIR}/values-sa"
+rm -f \
+  "${RES_BASE_DIR}/values-hi/shri_anveshaka_app_name.xml" \
+  "${RES_BASE_DIR}/values-sa/shri_anveshaka_app_name.xml"
+
+cat > "${RES_BASE_DIR}/values/shriradhakrishna_anveshaka_app_name.xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_app_name">Shriradhakrishna\nAnveshaka</string>
+</resources>
+EOF
+
+cat > "${RES_BASE_DIR}/values-hi/shriradhakrishna_anveshaka_app_name.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">श्रीराधाकृष्ण अन्वेषक</string>
+    <string name="launcher_app_name">श्रीराधाकृष्ण\nअन्वेषक</string>
 </resources>
 EOF
 
-cat > "${RES_BASE_DIR}/values-sa/shri_anveshaka_app_name.xml" <<'EOF'
+cat > "${RES_BASE_DIR}/values-sa/shriradhakrishna_anveshaka_app_name.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">श्रीराधाकृष्ण-अन्वेषकः</string>
+    <string name="launcher_app_name">श्रीराधाकृष्ण\nअन्वेषकः</string>
 </resources>
 EOF
 
-echo "==> Validating XMLs and registering all 4 new res_base files in chrome_base_module_resources"
+echo "==> Validating XMLs and registering new res_base files in chrome_base_module_resources"
 python3 - "${BUILD_GN}" "${RES_BASE_DIR}" <<'PYEOF'
 import pathlib
 import re
@@ -310,8 +322,9 @@ xml_files = [
     res_base / "drawable/ic_launcher_round.xml",
     res_base / "drawable/ic_launcher_background.xml",
     res_base / "drawable/ic_launcher_foreground.xml",
-    res_base / "values-hi/shri_anveshaka_app_name.xml",
-    res_base / "values-sa/shri_anveshaka_app_name.xml",
+    res_base / "values/shriradhakrishna_anveshaka_app_name.xml",
+    res_base / "values-hi/shriradhakrishna_anveshaka_app_name.xml",
+    res_base / "values-sa/shriradhakrishna_anveshaka_app_name.xml",
 ]
 
 for f in xml_files:
@@ -347,8 +360,9 @@ if anchor_idx == -1:
 entries = [
     '"java/res_base/drawable/ic_launcher_background.xml",',
     '"java/res_base/drawable/ic_launcher_foreground.xml",',
-    '"java/res_base/values-hi/shri_anveshaka_app_name.xml",',
-    '"java/res_base/values-sa/shri_anveshaka_app_name.xml",',
+    '"java/res_base/values/shriradhakrishna_anveshaka_app_name.xml",',
+    '"java/res_base/values-hi/shriradhakrishna_anveshaka_app_name.xml",',
+    '"java/res_base/values-sa/shriradhakrishna_anveshaka_app_name.xml",',
 ]
 
 line_start = text.rfind("\n", 0, anchor_idx) + 1
@@ -425,6 +439,9 @@ chromium_pairs = [
     ("Google LLC. All rights reserved.", "Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium."),
     ("Make Chromium default", "Make Shriradhakrishna Anveshaka default"),
     ("Make Chrome default", "Make Shriradhakrishna Anveshaka default"),
+    ("Quit Chromium", "Quit Shriradhakrishna Anveshaka"),
+    ("Quit Chrome", "Quit Shriradhakrishna Anveshaka"),
+    ("Chrome Labs", "Shriradhakrishna Anveshaka Labs"),
     ("get the most out of Chrome", "get the most out of Shriradhakrishna Anveshaka"),
     ("get the most out of Chromium", "get the most out of Shriradhakrishna Anveshaka"),
 ]
@@ -442,6 +459,9 @@ android_pairs = [
     ("Google LLC. All rights reserved.", "Shriradhakrishnasharnam Informatics (AGPLv3). Based on Chromium."),
     ("Make Chrome default", "Make Shriradhakrishna Anveshaka default"),
     ("Make Chromium default", "Make Shriradhakrishna Anveshaka default"),
+    ("Quit Chrome", "Quit Shriradhakrishna Anveshaka"),
+    ("Quit Chromium", "Quit Shriradhakrishna Anveshaka"),
+    ("Chrome Labs", "Shriradhakrishna Anveshaka Labs"),
     ("get the most out of Chrome", "get the most out of Shriradhakrishna Anveshaka"),
     ("Sign in to Chrome", "Sign in to Shriradhakrishna Anveshaka"),
 ]
@@ -488,7 +508,7 @@ if feature_list.is_file():
         print(f"     [ok] Updated NTP promo/feed defaults in {feature_list.relative_to(src)}")
 PYEOF
 
-echo "==> Wiring Translucent Shri DevTools Half / Side / Full Dock Bar (DevToolsActivity + Manifest)"
+echo "==> Wiring Translucent Shriradhakrishna DevTools Half / Side / Full Dock Bar (DevToolsActivity + Manifest)"
 python3 - "${SRC_DIR}" <<'PYEOF'
 import pathlib
 import re
@@ -597,7 +617,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
     private int mDockMode = DOCK_HALF;
     private int mLastOrientation = Configuration.ORIENTATION_UNDEFINED;
     private float mSplitFraction = 0.50f;
-    private @Nullable LinearLayout mShriDockBar;
+    private @Nullable LinearLayout mShriradhakrishnaDockBar;
     private @Nullable TextView mBtnHalf;
     private @Nullable TextView mBtnSide;
     private @Nullable TextView mBtnFull;
@@ -654,8 +674,8 @@ public class DevToolsActivity extends BaseCustomTabActivity {
         mDockMode = (cfg.orientation == Configuration.ORIENTATION_LANDSCAPE)
                 ? DOCK_SIDE
                 : DOCK_HALF;
-        attachShriDockBar();
-        applyShriDockMode();
+        attachShriradhakrishnaDockBar();
+        applyShriradhakrishnaDockMode();
     }
 
     private int dpToPx(int dp) {
@@ -677,8 +697,8 @@ public class DevToolsActivity extends BaseCustomTabActivity {
         outSize[1] = dm.heightPixels;
     }
 
-    private void attachShriDockBar() {
-        if (mShriDockBar != null) return;
+    private void attachShriradhakrishnaDockBar() {
+        if (mShriradhakrishnaDockBar != null) return;
         View root = findViewById(android.R.id.content);
         if (!(root instanceof FrameLayout)) return;
         FrameLayout content = (FrameLayout) root;
@@ -708,7 +728,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                                                 ? DOCK_SIDE
                                                 : DOCK_HALF;
                             }
-                            post(DevToolsActivity.this::applyShriDockMode);
+                            post(DevToolsActivity.this::applyShriradhakrishnaDockMode);
                         }
                     }
                 };
@@ -727,7 +747,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
         row.setPadding(dpToPx(10), 0, dpToPx(8), 0);
 
         TextView dragHandle = new TextView(this);
-        dragHandle.setText("≡  Shri DevTools");
+        dragHandle.setText("≡  Shriradhakrishna DevTools");
         dragHandle.setTextColor(Color.parseColor("#FFF8E1"));
         dragHandle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         dragHandle.setGravity(Gravity.CENTER_VERTICAL);
@@ -740,11 +760,11 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                         if (mDockMode == DOCK_HALF && size[1] > 0) {
                             float frac = (size[1] - event.getRawY()) / (float) size[1];
                             mSplitFraction = Math.max(0.28f, Math.min(0.88f, frac));
-                            applyShriDockMode();
+                            applyShriradhakrishnaDockMode();
                         } else if (mDockMode == DOCK_SIDE && size[0] > 0) {
                             float frac = (size[0] - event.getRawX()) / (float) size[0];
                             mSplitFraction = Math.max(0.30f, Math.min(0.85f, frac));
-                            applyShriDockMode();
+                            applyShriradhakrishnaDockMode();
                         }
                         return true;
                     } else if (action == MotionEvent.ACTION_UP) {
@@ -763,7 +783,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                         v -> {
                             mDockMode = DOCK_HALF;
                             mSplitFraction = 0.50f;
-                            applyShriDockMode();
+                            applyShriradhakrishnaDockMode();
                         });
         TextView btnSide =
                 createDockPill(
@@ -771,14 +791,14 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                         v -> {
                             mDockMode = DOCK_SIDE;
                             mSplitFraction = 0.50f;
-                            applyShriDockMode();
+                            applyShriradhakrishnaDockMode();
                         });
         TextView btnFull =
                 createDockPill(
                         "Full",
                         v -> {
                             mDockMode = DOCK_FULL;
-                            applyShriDockMode();
+                            applyShriradhakrishnaDockMode();
                         });
         TextView btnClose = createDockPill("✕", v -> finish());
 
@@ -800,7 +820,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
                 new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, barHeightPx, Gravity.TOP);
         content.addView(container, barLp);
-        mShriDockBar = container;
+        mShriradhakrishnaDockBar = container;
         updateDockButtonStyles();
     }
 
@@ -835,7 +855,7 @@ public class DevToolsActivity extends BaseCustomTabActivity {
         stylePill(mBtnFull, mDockMode == DOCK_FULL);
     }
 
-    private void applyShriDockMode() {
+    private void applyShriradhakrishnaDockMode() {
         Window window = getWindow();
         if (window == null) return;
         WindowManager.LayoutParams lp = window.getAttributes();
@@ -904,27 +924,34 @@ devtools_java.write_text(java_code, encoding="utf-8")
 print("     [ok] Patched DevToolsActivity.java with translucent Half / Side / Full dock bar")
 PYEOF
 
-echo "==> Installing default Shriradhakrishna Anveshaka NTP wallpaper & pinned Shriradhakrishna Sarvam helper"
-WALLPAPER_SRC="${REPO_ROOT}/assets/wallpapers/shriradhakrishna-anveshaka-wallpaper.png"
-if [[ -f "${WALLPAPER_SRC}" ]]; then
+echo "==> Installing seamless light/dark Shriradhakrishna NTP artwork & pinned Shriradhakrishna Sarvam helper"
+LIGHT_WP="${REPO_ROOT}/assets/wallpapers/shriradhakrishna_light.webp"
+DARK_WP="${REPO_ROOT}/assets/wallpapers/shriradhakrishna_dark.webp"
+if [[ -f "${LIGHT_WP}" && -f "${DARK_WP}" ]]; then
   mkdir -p "${RES_BASE_DIR}/drawable-nodpi"
-  cp -f "${WALLPAPER_SRC}" "${RES_BASE_DIR}/drawable-nodpi/shri_anveshaka_default_wallpaper.png"
+  cp -f "${LIGHT_WP}" "${RES_BASE_DIR}/drawable-nodpi/shriradhakrishna_light.webp"
+  cp -f "${DARK_WP}" "${RES_BASE_DIR}/drawable-nodpi/shriradhakrishna_dark.webp"
   python3 - "${BUILD_GN}" <<'PYEOF'
 import pathlib, sys
 build_gn = pathlib.Path(sys.argv[1])
-entry = '"java/res_base/drawable-nodpi/shri_anveshaka_default_wallpaper.png",'
 text = build_gn.read_text(encoding="utf-8")
-if entry not in text:
-    anchor = '"java/res_base/drawable/ic_launcher_round.xml",'
-    idx = text.find(anchor, text.find('android_resources("chrome_base_module_resources")'))
-    if idx != -1:
-        line_start = text.rfind("\n", 0, idx) + 1
-        indent = text[line_start:idx]
-        pos = idx + len(anchor)
-        build_gn.write_text(text[:pos] + f"\n{indent}{entry}" + text[pos:], encoding="utf-8")
-        print("     [ok] Registered shri_anveshaka_default_wallpaper.png in chrome_base_module_resources")
-else:
-    print("     [skip] Wallpaper already registered in BUILD.gn")
+entries = [
+    '"java/res_base/drawable-nodpi/shriradhakrishna_light.webp",',
+    '"java/res_base/drawable-nodpi/shriradhakrishna_dark.webp",',
+]
+anchor = '"java/res_base/drawable/ic_launcher_round.xml",'
+idx = text.find(anchor, text.find('android_resources("chrome_base_module_resources")'))
+if idx != -1:
+    line_start = text.rfind("\n", 0, idx) + 1
+    indent = text[line_start:idx]
+    pos = idx + len(anchor)
+    to_add = [e for e in entries if e not in text]
+    if to_add:
+        text = text[:pos] + "".join(f"\n{indent}{e}" for e in to_add) + text[pos:]
+        build_gn.write_text(text, encoding="utf-8")
+        print(f"     [ok] Registered {len(to_add)} seamless wallpaper asset(s) in chrome_base_module_resources")
+    else:
+        print("     [skip] Seamless wallpapers already registered in BUILD.gn")
 PYEOF
 fi
 
@@ -933,7 +960,10 @@ import pathlib, re, sys
 src = pathlib.Path(sys.argv[1])
 ntp_dir = src / "chrome/android/java/src/org/chromium/chrome/browser/ntp"
 if ntp_dir.is_dir():
-    helper_java = ntp_dir / "ShriHomeSanctuary.java"
+    old_java = ntp_dir / "ShriHomeSanctuary.java"
+    if old_java.exists():
+        old_java.unlink()
+    helper_java = ntp_dir / "ShriradhakrishnaHomeSanctuary.java"
     helper_java.write_text("""// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
 // Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 // Founder: B. R. Shriradhakrishnasharnam
@@ -943,43 +973,53 @@ package org.chromium.chrome.browser.ntp;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Attaches the pinned Shriradhakrishna Sarvam portal card, AGPLv3 attribution bar,
- * and serene default Shriradhakrishna Anveshaka wallpaper strictly BELOW the license block
- * (never overlaying or obstructing the pinned portal card).
+ * Attaches the pinned Shriradhakrishna Sarvam portal card, Official Portal link,
+ * AGPLv3 attribution bar, and seamless light (#fdf8f2) / dark (#160e0a) blended
+ * Shriradhakrishna sanctuary artwork strictly BELOW the license block.
  */
-public final class ShriHomeSanctuary {
+public final class ShriradhakrishnaHomeSanctuary {
     public static final String SARVAM_PORTAL_TITLE = "Shriradhakrishna Sarvam";
-    public static final String SARVAM_PORTAL_URL = "https://shriradhakrishnasharnam-informatics.github.io/";
-    public static final String SOURCE_URL = "https://github.com/shriradhakrishnasharnam-informatics/shriradhakrishna-anveshaka";
-    private static final String TAG = "shri_home_sanctuary";
+    public static final String SARVAM_PORTAL_URL =
+            "https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-sarvam/";
+    public static final String OFFICIAL_PORTAL_URL =
+            "https://shriradhakrishnasharnam-informatics.github.io/";
+    public static final String SOURCE_URL =
+            "https://github.com/shriradhakrishnasharnam-informatics/shriradhakrishna-anveshaka";
+    private static final String TAG = "shriradhakrishna_home_sanctuary";
 
-    private ShriHomeSanctuary() {}
+    private ShriradhakrishnaHomeSanctuary() {}
 
     public static void attachBelowContent(ViewGroup ntpContainer) {
         if (ntpContainer == null || ntpContainer.findViewWithTag(TAG) != null) return;
         Context ctx = ntpContainer.getContext();
         float d = ctx.getResources().getDisplayMetrics().density;
+        boolean isDark = (ctx.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        int sanctuaryBg = Color.parseColor(isDark ? "#160e0a" : "#fdf8f2");
+        int textMuted = Color.parseColor(isDark ? "#D7C6BC" : "#53433B");
+        int linkColor = Color.parseColor(isDark ? "#FFAB70" : "#B83B1E");
 
         LinearLayout root = new LinearLayout(ctx);
         root.setTag(TAG);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setBackgroundColor(sanctuaryBg);
         root.setPadding(Math.round(16 * d), Math.round(16 * d), Math.round(16 * d), Math.round(28 * d));
 
-        // 1. Pinned Shriradhakrishna Sarvam Portal card
+        // 1. Pinned Shriradhakrishna Sarvam card
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Math.round(16 * d), Math.round(12 * d), Math.round(16 * d), Math.round(12 * d));
@@ -998,41 +1038,56 @@ public final class ShriHomeSanctuary {
         card.addView(title);
 
         TextView sub = new TextView(ctx);
-        sub.setText("shriradhakrishnasharnam-informatics.github.io");
+        sub.setText("shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-sarvam/");
         sub.setTextColor(Color.parseColor("#CBD5E1"));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         card.addView(sub);
 
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cardLp.bottomMargin = Math.round(16 * d);
+        cardLp.bottomMargin = Math.round(12 * d);
         root.addView(card, cardLp);
 
-        // 2. Attribution & AGPLv3 source link (above wallpaper!)
+        // 2. Attribution, Official Portal & AGPLv3 source links (above artwork)
         TextView attr = new TextView(ctx);
         attr.setText("A Shriradhakrishnasharnam Informatics Initiative");
+        attr.setTextColor(textMuted);
         attr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         attr.setGravity(Gravity.CENTER);
         root.addView(attr);
 
+        LinearLayout linkRow = new LinearLayout(ctx);
+        linkRow.setOrientation(LinearLayout.HORIZONTAL);
+        linkRow.setGravity(Gravity.CENTER);
+        linkRow.setPadding(0, Math.round(4 * d), 0, Math.round(14 * d));
+
         TextView srcLink = new TextView(ctx);
         srcLink.setText("Source Code (GNU AGPLv3)");
-        srcLink.setTextColor(Color.parseColor("#2563EB"));
+        srcLink.setTextColor(linkColor);
         srcLink.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        srcLink.setPadding(0, Math.round(4 * d), 0, Math.round(14 * d));
-        srcLink.setGravity(Gravity.CENTER);
+        srcLink.setPadding(Math.round(8 * d), 0, Math.round(8 * d), 0);
         srcLink.setOnClickListener(v -> openUrl(ctx, SOURCE_URL));
-        root.addView(srcLink);
+        linkRow.addView(srcLink);
 
-        // 3. Default Shriradhakrishna Anveshaka wallpaper cleanly BELOW AGPL block
-        int resId = ctx.getResources().getIdentifier(
-                "shri_anveshaka_default_wallpaper", "drawable", ctx.getPackageName());
+        TextView portalLink = new TextView(ctx);
+        portalLink.setText("Official Portal");
+        portalLink.setTextColor(linkColor);
+        portalLink.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        portalLink.setPadding(Math.round(8 * d), 0, Math.round(8 * d), 0);
+        portalLink.setOnClickListener(v -> openUrl(ctx, OFFICIAL_PORTAL_URL));
+        linkRow.addView(portalLink);
+
+        root.addView(linkRow);
+
+        // 3. Seamless blended Shriradhakrishna artwork matching #fdf8f2 / #160e0a (zero border)
+        String resName = isDark ? "shriradhakrishna_dark" : "shriradhakrishna_light";
+        int resId = ctx.getResources().getIdentifier(resName, "drawable", ctx.getPackageName());
         if (resId != 0) {
             ImageView img = new ImageView(ctx);
             img.setImageResource(resId);
             img.setAdjustViewBounds(true);
             img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            img.setContentDescription("Shriradhakrishna Anveshaka Wallpaper");
+            img.setContentDescription("Shriradhakrishna Anveshaka Sanctuary Artwork");
             LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             imgLp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -1053,12 +1108,16 @@ public final class ShriHomeSanctuary {
     }
 }
 """, encoding="utf-8")
-    print("     [ok] Wrote ShriHomeSanctuary.java")
+    print("     [ok] Wrote ShriradhakrishnaHomeSanctuary.java")
 
     gni = src / "chrome/android/chrome_java_sources.gni"
-    gni_entry = '"java/src/org/chromium/chrome/browser/ntp/ShriHomeSanctuary.java",'
+    gni_entry = '"java/src/org/chromium/chrome/browser/ntp/ShriradhakrishnaHomeSanctuary.java",'
     if gni.is_file():
         gni_text = gni.read_text(encoding="utf-8")
+        gni_text = gni_text.replace(
+            '"java/src/org/chromium/chrome/browser/ntp/ShriHomeSanctuary.java",',
+            gni_entry,
+        )
         if gni_entry not in gni_text:
             anchor = '"java/src/org/chromium/chrome/browser/ntp/NewTabPageLayout.java",'
             idx = gni_text.find(anchor)
@@ -1066,24 +1125,27 @@ public final class ShriHomeSanctuary {
                 ls = gni_text.rfind("\n", 0, idx) + 1
                 ind = gni_text[ls:idx]
                 pos = idx + len(anchor)
-                gni.write_text(gni_text[:pos] + f"\n{ind}{gni_entry}" + gni_text[pos:], encoding="utf-8")
-                print("     [ok] Registered ShriHomeSanctuary.java in chrome_java_sources.gni")
+                gni_text = gni_text[:pos] + f"\n{ind}{gni_entry}" + gni_text[pos:]
+                print("     [ok] Registered ShriradhakrishnaHomeSanctuary.java in chrome_java_sources.gni")
+        gni.write_text(gni_text, encoding="utf-8")
 
     ntp_layout = ntp_dir / "NewTabPageLayout.java"
     if ntp_layout.is_file():
         code = ntp_layout.read_text(encoding="utf-8")
-        if "ShriHomeSanctuary.attachBelowContent" not in code:
+        code = code.replace("ShriHomeSanctuary.attachBelowContent", "ShriradhakrishnaHomeSanctuary.attachBelowContent")
+        if "ShriradhakrishnaHomeSanctuary.attachBelowContent" not in code:
             patched = re.sub(
                 r'(protected\s+void\s+onFinishInflate\s*\(\s*\)\s*\{\s*super\.onFinishInflate\(\);\s*)',
-                r'\1ShriHomeSanctuary.attachBelowContent(this);\n        ',
+                r'\1ShriradhakrishnaHomeSanctuary.attachBelowContent(this);\n        ',
                 code,
                 count=1,
             )
             if patched != code:
-                ntp_layout.write_text(patched, encoding="utf-8")
-                print("     [ok] Hooked ShriHomeSanctuary into NewTabPageLayout.onFinishInflate()")
+                code = patched
+                print("     [ok] Hooked ShriradhakrishnaHomeSanctuary into NewTabPageLayout.onFinishInflate()")
             else:
                 print("     [warn] Could not auto-hook NewTabPageLayout.onFinishInflate(); verify manually")
+        ntp_layout.write_text(code, encoding="utf-8")
 else:
     print("     [skip] NTP directory not present in checkout")
 PYEOF

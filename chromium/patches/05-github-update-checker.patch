@@ -1,17 +1,18 @@
 From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
 Subject: [PATCH 05/05] Opt-in zero-telemetry GitHub Releases update checker
 
-Adds ShriUpdateChecker for Settings / About with an opt-in weekly check toggle
+Adds ShriradhakrishnaUpdateChecker for Settings / About with an opt-in weekly check toggle
 querying the official GitHub Releases API for newer v<CHROMIUM_VERSION> APKs
 and SHA256SUMS.txt checksum verification links.
 
 License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 ---
 --- /dev/null
-+++ b/chrome/android/java/src/org/chromium/chrome/browser/about/ShriUpdateChecker.java
-@@ -0,0 +1,79 @@
++++ b/chrome/android/java/src/org/chromium/chrome/browser/about/ShriradhakrishnaUpdateChecker.java
+@@ -0,0 +1,80 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
 +// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
++// Founder: B. R. Shriradhakrishnasharnam
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +package org.chromium.chrome.browser.about;
@@ -29,12 +30,12 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 + * Opt-in, zero-telemetry update checker querying only the official GitHub
 + * Releases API endpoint for newer Shriradhakrishna Anveshaka APK releases.
 + */
-+public final class ShriUpdateChecker {
++public final class ShriradhakrishnaUpdateChecker {
 +    public static final String RELEASES_API_URL =
 +            "https://api.github.com/repos/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka/releases/latest";
 +    public static final long WEEKLY_CHECK_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L;
 +
-+    private ShriUpdateChecker() {}
++    private ShriradhakrishnaUpdateChecker() {}
 +
 +    public static final class ReleaseInfo {
 +        public final String tagName;

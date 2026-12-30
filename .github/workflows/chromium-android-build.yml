@@ -166,7 +166,7 @@ jobs:
           body: |
             **Shriradhakrishna Anveshaka (`श्रीराधाकृष्ण अन्वेषक | श्रीराधाकृष्ण-अन्वेषकः`)** — built on upstream **Chromium Desktop-Android `${{ steps.pin.outputs.version }}`** (`is_desktop_android = true`).
 
-            - Native **full Chrome DevTools** (split-screen on tablets, dedicated tab on phones)
+            - Native **full Shriradhakrishna DevTools** (split-screen on tablets, dedicated tab on phones)
             - Native **Chrome Web Store + Microsoft Edge Add-ons** (`.crx` / `.zip` / unpacked)
             - Pinned **Shriradhakrishna Sarvam** portal & built-in default **Shriradhakrishna Anveshaka** wallpaper below the AGPLv3 attribution block
             - Hardened privacy defaults, zero telemetry, 1-tap Session Purge

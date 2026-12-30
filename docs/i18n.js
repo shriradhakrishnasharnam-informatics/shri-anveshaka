@@ -6,7 +6,7 @@
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
  */
 
-window.SHRI_I18N = {
+window.SHRIRADHAKRISHNA_I18N = {
   en: {
     locale: "en-IN",
     appName: "Shriradhakrishna Anveshaka",
@@ -24,7 +24,7 @@ window.SHRI_I18N = {
     tabValidator: "Extensions & CRX",
     tabUtils: "Dev Utilities",
     heroTitle: "Shriradhakrishna Anveshaka — Chromium Desktop-Android",
-    heroDesc: "Built on upstream Chromium Desktop-Android (is_desktop_android = true) with native full Chrome DevTools, Chrome Web Store & Microsoft Edge Add-ons (.crx / .zip / unpacked) support, automated upstream security updates, and this zero-dependency offline developer toolkit.",
+    heroDesc: "Built on upstream Chromium Desktop-Android (is_desktop_android = true) with native full Shriradhakrishna DevTools, Chrome Web Store & Microsoft Edge Add-ons (.crx / .zip / unpacked) support, automated upstream security updates, and this zero-dependency offline developer toolkit.",
     btnDownloadApk: "Download Latest APK (GitHub Releases)",
     btnObtainium: "Get Background Auto-Updates via Obtainium",
     btnObtainiumJson: "Obtainium Config (.json)",
@@ -45,7 +45,7 @@ window.SHRI_I18N = {
     hashMismatch: "MISMATCH — Do NOT install this file!",
     hashPending: "Select a file to compute SHA-256 digest.",
     archTitle: "Chromium Desktop-Android Architecture",
-    arch1Title: "Native Chrome DevTools",
+    arch1Title: "Native Shriradhakrishna DevTools",
     arch1Desc: "Full Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse & Recorder panels on Android.",
     arch2Title: "Chrome + Edge Extensions",
     arch2Desc: "Install directly from Chrome Web Store and Microsoft Edge Add-ons (.crx), or sideload .zip & unpacked extensions in chrome://extensions.",
@@ -120,7 +120,7 @@ window.SHRI_I18N = {
     tabValidator: "एक्सटेंशन व CRX",
     tabUtils: "डेव उपयोगिताएँ",
     heroTitle: "श्रीराधाकृष्ण अन्वेषक — Chromium Desktop-Android",
-    heroDesc: "अपस्ट्रीम Chromium Desktop-Android (is_desktop_android = true) पर निर्मित — पूर्ण नेटिव Chrome DevTools, Chrome Web Store व Microsoft Edge Add-ons (.crx / .zip / unpacked) समर्थन, स्वचालित सुरक्षा अपडेट और शून्य-निर्भरता ऑफ़लाइन डेवलपर टूलकिट।",
+    heroDesc: "अपस्ट्रीम Chromium Desktop-Android (is_desktop_android = true) पर निर्मित — पूर्ण नेटिव Shriradhakrishna DevTools, Chrome Web Store व Microsoft Edge Add-ons (.crx / .zip / unpacked) समर्थन, स्वचालित सुरक्षा अपडेट और शून्य-निर्भरता ऑफ़लाइन डेवलपर टूलकिट।",
     btnDownloadApk: "नवीनतम APK डाउनलोड करें (GitHub Releases)",
     btnObtainium: "Obtainium से पृष्ठभूमि स्व-अपडेट पाएँ",
     btnObtainiumJson: "Obtainium कॉन्फ़िग (.json)",
@@ -141,7 +141,7 @@ window.SHRI_I18N = {
     hashMismatch: "असमान — इस फ़ाइल को स्थापित न करें!",
     hashPending: "SHA-256 निकालने के लिए फ़ाइल चुनें।",
     archTitle: "Chromium Desktop-Android वास्तुकला",
-    arch1Title: "नेटिव Chrome DevTools",
+    arch1Title: "नेटिव Shriradhakrishna DevTools",
     arch1Desc: "Android पर पूर्ण Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse व Recorder पैनल।",
     arch2Title: "Chrome + Edge एक्सटेंशन",
     arch2Desc: "Chrome Web Store व Microsoft Edge Add-ons (.crx) से सीधे इंस्टॉल करें, या chrome://extensions में .zip / unpacked लोड करें।",
@@ -216,7 +216,7 @@ window.SHRI_I18N = {
     tabValidator: "विस्ताराः CRX च",
     tabUtils: "विकासक-उपकरणानि",
     heroTitle: "श्रीराधाकृष्ण-अन्वेषकः — Chromium Desktop-Android",
-    heroDesc: "Chromium Desktop-Android (is_desktop_android = true) आधारेण निर्मितः — पूर्णानि Chrome DevTools, Chrome Web Store तथा Microsoft Edge Add-ons (.crx / .zip / unpacked) समर्थनम्, स्वचालितानि सुरक्षासंस्करणानि च।",
+    heroDesc: "Chromium Desktop-Android (is_desktop_android = true) आधारेण निर्मितः — पूर्णानि Shriradhakrishna DevTools, Chrome Web Store तथा Microsoft Edge Add-ons (.crx / .zip / unpacked) समर्थनम्, स्वचालितानि सुरक्षासंस्करणानि च।",
     btnDownloadApk: "नूतनतमं APK अवतारयतु (GitHub Releases)",
     btnObtainium: "Obtainium द्वारा स्वचालितानि अद्यतनानि प्राप्नुत",
     btnObtainiumJson: "Obtainium विन्यासः (.json)",
@@ -237,7 +237,7 @@ window.SHRI_I18N = {
     hashMismatch: "असमानम् — इमां सञ्चिकां मा संस्थापयत!",
     hashPending: "SHA-256 गणनार्थं सञ्चिकां चिनुत।",
     archTitle: "Chromium Desktop-Android शिल्प-संरचना",
-    arch1Title: "मूलभूतानि Chrome DevTools",
+    arch1Title: "मूलभूतानि Shriradhakrishna DevTools",
     arch1Desc: "Android उपरि पूर्णानि Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse च पटलानि।",
     arch2Title: "Chrome + Edge विस्ताराः",
     arch2Desc: "Chrome Web Store तथा Microsoft Edge Add-ons (.crx) तः साक्षात् संस्थापनम्, .zip / unpacked च समर्थनम्।",

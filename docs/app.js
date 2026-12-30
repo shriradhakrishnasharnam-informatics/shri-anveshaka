@@ -9,18 +9,18 @@
 (function () {
   "use strict";
 
-  const DB_NAME = "shri_anveshaka_toolkit";
+  const DB_NAME = "shriradhakrishna_anveshaka_toolkit";
   const DB_VERSION = 1;
   const STORE_SNIPPETS = "snippets";
   const PINNED_CHROMIUM = "159.0.8154.112";
   const RELEASES_API = "https://api.github.com/repos/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka/releases/latest";
 
-  let currentLang = localStorage.getItem("shri_anveshaka_lang") || "en";
-  let currentTheme = localStorage.getItem("shri_anveshaka_theme") || "light";
+  let currentLang = localStorage.getItem("shriradhakrishna_anveshaka_lang") || localStorage.getItem("shri_anveshaka_lang") || "en";
+  let currentTheme = localStorage.getItem("shriradhakrishna_anveshaka_theme") || localStorage.getItem("shri_anveshaka_theme") || "light";
   let dbPromise = null;
 
   const $ = (id) => document.getElementById(id);
-  const t = (key) => (window.SHRI_I18N[currentLang] && window.SHRI_I18N[currentLang][key]) || window.SHRI_I18N.en[key] || key;
+  const t = (key) => (window.SHRIRADHAKRISHNA_I18N[currentLang] && window.SHRIRADHAKRISHNA_I18N[currentLang][key]) || window.SHRIRADHAKRISHNA_I18N.en[key] || key;
 
   function showToast(msg) {
     const el = $("toast");
@@ -110,8 +110,8 @@
   }
 
   function applyLanguage(lang) {
-    currentLang = window.SHRI_I18N[lang] ? lang : "en";
-    localStorage.setItem("shri_anveshaka_lang", currentLang);
+    currentLang = window.SHRIRADHAKRISHNA_I18N[lang] ? lang : "en";
+    localStorage.setItem("shriradhakrishna_anveshaka_lang", currentLang);
     document.documentElement.lang = currentLang;
 
     document.querySelectorAll("[data-i18n]").forEach((el) => {
@@ -133,7 +133,7 @@
 
   function applyTheme(theme) {
     currentTheme = ["light", "dark", "grayscale"].includes(theme) ? theme : "light";
-    localStorage.setItem("shri_anveshaka_theme", currentTheme);
+    localStorage.setItem("shriradhakrishna_anveshaka_theme", currentTheme);
     document.documentElement.setAttribute("data-theme", currentTheme);
     document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-theme-btn") === currentTheme);
@@ -244,7 +244,7 @@
       <script>
         (function(){
           const send = (level, args) => {
-            parent.postMessage({ __shriPg: true, level, text: args.map(a => {
+            parent.postMessage({ __srkPg: true, level, text: args.map(a => {
               try { return typeof a === "object" ? JSON.stringify(a) : String(a); } catch(_) { return String(a); }
             }).join(" ") }, "*");
           };
@@ -261,7 +261,7 @@
   }
 
   window.addEventListener("message", (ev) => {
-    if (ev.data && ev.data.__shriPg) {
+    if (ev.data && ev.data.__srkPg) {
       const div = document.createElement("div");
       div.className = `log-${ev.data.level}`;
       div.textContent = `[${ev.data.level.toUpperCase()}] ${ev.data.text}`;
@@ -470,7 +470,7 @@
   $("valSampleBtn").addEventListener("click", () => {
     $("valInput").value = JSON.stringify({
       manifest_version: 3,
-      name: "Shri DevTools Helper",
+      name: "Shriradhakrishna DevTools Helper",
       version: "1.2.0",
       description: "Cross-store MV3 extension for Chrome Web Store, Edge Add-ons, and Chromium Desktop-Android.",
       background: {

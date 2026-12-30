@@ -1,18 +1,19 @@
 From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
-Subject: [PATCH 04/05] Privacy defaults, tablet tab strip, and 1-tap Session Purge
+Subject: [PATCH 04/05] Privacy defaults, Developer gate, tablet tab strip, and Session Purge
 
 Configures hardened zero-telemetry privacy defaults (HTTPS-First, Do Not Track,
-third-party cookie blocking, disabled Google sync/telemetry prompts), enables
-desktop-style horizontal tab strip on sw600dp+ tablets, and exposes a 1-tap
-Session Purge helper wiping tabs, cookies, cache, and site storage.
+third-party cookie blocking, disabled Google sync/telemetry prompts), enforces
+strict OFF-by-default Developer Settings gates, enables desktop-style horizontal
+tab strip on sw600dp+ tablets, and exposes a 1-tap Session Purge helper.
 
 License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 ---
 --- /dev/null
-+++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/ShriPrivacyDefaults.java
-@@ -0,0 +1,53 @@
++++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/ShriradhakrishnaPrivacyDefaults.java
+@@ -0,0 +1,60 @@
 +// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
 +// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
++// Founder: B. R. Shriradhakrishnasharnam
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +package org.chromium.chrome.browser.privacy;
@@ -21,8 +22,8 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 + * Enforces Shriradhakrishna Anveshaka's hardened, zero-telemetry defaults on first launch
 + * without ads, sync walls, or background reporting beacons.
 + */
-+public final class ShriPrivacyDefaults {
-+    private ShriPrivacyDefaults() {}
++public final class ShriradhakrishnaPrivacyDefaults {
++    private ShriradhakrishnaPrivacyDefaults() {}
 +
 +    public static final boolean HTTPS_FIRST_MODE_DEFAULT = true;
 +    public static final boolean DO_NOT_TRACK_DEFAULT = true;
@@ -30,6 +31,12 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +    public static final boolean DISABLE_METRICS_REPORTING = true;
 +    public static final boolean DISABLE_FIRST_RUN_SIGN_IN_PROMO = true;
 +    public static final boolean ENABLE_TABLET_HORIZONTAL_TAB_STRIP = true;
++
++    // Strict OFF-by-default Developer Settings gate
++    public static final boolean DEVELOPER_SETTINGS_DEFAULT_ENABLED = false;
++    public static final boolean ALLOW_INTERNAL_URLS_DEFAULT = false;
++    public static final boolean DEVTOOLS_MENU_DEFAULT_ENABLED = false;
++    public static final boolean REMOTE_DEBUGGING_DEFAULT_ENABLED = false;
 +
 +    // BrowsingDataType flags cleared on 1-tap Session Purge
 +    public static final class SessionPurgeScope {

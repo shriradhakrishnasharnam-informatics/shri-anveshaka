@@ -5,11 +5,11 @@
 # Shriradhakrishna Anveshaka | श्रीराधाकृष्ण अन्वेषक | श्रीराधाकृष्ण-अन्वेषकः
 ## Shriradhakrishna Anveshaka — Chromium Browser
 
-**Privacy-Hardened Chromium Desktop-Android Browser with Native Chrome DevTools, Chrome Web Store & Microsoft Edge Add-ons (`.crx` / `.zip` / unpacked), Automated Upstream Security Updates & Offline Trilingual Developer Toolkit PWA**
+**Privacy-Hardened Chromium Desktop-Android Browser with Native Shriradhakrishna DevTools, Chrome Web Store & Microsoft Edge Add-ons (`.crx` / `.zip` / unpacked), Automated Upstream Security Updates & Offline Trilingual Developer Toolkit PWA**
 
 [![Engine: Chromium Desktop-Android](https://img.shields.io/badge/Engine-Chromium_Desktop--Android-1E1B4B?style=for-the-badge)](#architecture-overview)
 [![Extensions: Chrome + Edge](https://img.shields.io/badge/Extensions-Chrome_%2B_Edge_(.crx)-2E7D32?style=for-the-badge)](#dual-store-extension-guide)
-[![DevTools: Native Chrome DevTools](https://img.shields.io/badge/DevTools-Native_Chrome_DevTools-0D47A1?style=for-the-badge)](#architecture-overview)
+[![DevTools: Native Shriradhakrishna DevTools](https://img.shields.io/badge/DevTools-Native_Shriradhakrishna_DevTools-0D47A1?style=for-the-badge)](#architecture-overview)
 [![Auto-Updates: Upstream Chromium + Obtainium](https://img.shields.io/badge/Auto--Updates-Upstream_Chromium_%2B_Obtainium-B45309?style=for-the-badge)](#automated-chromium-update-pipeline)
 [![License: GNU AGPLv3](https://img.shields.io/badge/License-GNU_AGPLv3-D84315?style=for-the-badge)](./LICENSE)
 [![UI: हिन्दी | English | संस्कृतम्](https://img.shields.io/badge/UI-हिन्दी_%7C_English_%7C_संस्कृतम्-6A1B9A?style=for-the-badge)](#trilingual-interface)
@@ -35,7 +35,7 @@ shriradhakrishna-anveshaka/
 │       ├── 03-dual-store-extensions.patch # Chrome Web Store + Edge Add-ons (.crx) bridge
 │       ├── 04-privacy-tablet-ergonomics.patch # Privacy defaults, tab strip & Session Purge
 │       └── 05-github-update-checker.patch # Opt-in zero-telemetry release checker
-├── assets/icons/                        # Saffron-vermilion Devanagari "श्री" vector icons
+├── assets/icons/                        # Upgraded Shriradhakrishna Anveshaka lotus vector icons
 ├── .github/workflows/
 │   ├── chromium-android-build.yml       # Resumable multi-stage APK build & release
 │   └── auto-update-chromium.yml         # Daily upstream watcher & auto-PR/auto-build
@@ -46,7 +46,7 @@ shriradhakrishna-anveshaka/
 ```
 
 ### Key Capabilities
-- **Native Full Chrome DevTools:** Bundles the genuine desktop Chrome DevTools frontend (Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse, Recorder, `chrome://inspect`). On **tablets (`sw600dp+`)**, opens as a resizable side/bottom split-screen pane with pop-out-to-tab; on **smartphones**, opens in a dedicated tab linked to the inspected page.
+- **Native Full Shriradhakrishna DevTools:** Bundles the genuine desktop Chrome DevTools frontend (Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse, Recorder, `chrome://inspect`). On **tablets (`sw600dp+`)**, opens as a resizable side/bottom split-screen pane with pop-out-to-tab; on **smartphones**, opens in a dedicated tab linked to the inspected page.
 - **Zero-Telemetry Privacy Hardening:** `google_api_key = ""`, `use_official_google_api_keys = false`, `enable_reporting = false`, `safe_browsing_mode = 0`, HTTPS-First, Do Not Track, third-party cookie blocking, and a 1-tap **Session Purge**.
 - **Trilingual Web Companion & Toolkit PWA (`/docs`):** Live GitHub Releases status, **Obtainium** auto-update button, client-side **SHA-256 APK Verifier**, Live HTML/CSS/JS Playground (IndexedDB + JSON backup), Cross-Store `manifest.json` Validator, **Chrome/Edge ID → Direct `.crx` URL Resolver**, and Dev Utilities — hosted at <https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-anveshaka/>.
 
