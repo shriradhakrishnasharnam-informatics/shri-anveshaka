@@ -1,0 +1,458 @@
+From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
+Subject: [PATCH 06/07] Fix Add account to device crash and restore Google sign-in fallback
+
+Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+Copyright (C) 2026 Shriradhakrishnasharnam Informatics
+Founder: B. R. Shriradhakrishnasharnam
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Root cause in Chromium 159.0.8154.112 (is_chrome_branded = false):
+  AccountManagerFacadeProvider falls back to NullAccountManagerDelegate when no
+  proprietary AccountManagerDelegate ServiceLoader binding is present, and
+  NullAccountManagerDelegate.createAddAccountIntent() unconditionally throws
+  UnsupportedOperationException — crashing immediately on FRE, Settings, Account
+  Picker, and SigninBridge.
+
+Fix:
+  1. Implement defensive Android AccountManager.addAccount("com.google", ...)
+     lookup in NullAccountManagerDelegate without throwing
+     UnsupportedOperationException on any method (getAccessToken throws
+     AuthException; invalidateAccessToken no-ops; getAccountGaiaId returns null;
+     updateCredentials/confirmCredentials invoke callbacks safely on UI thread).
+  2. Guard AccountManagerFacadeImpl.createAddAccountIntent() against any runtime
+     SecurityException / AssertionError / UnsupportedOperationException.
+  3. Upgrade SigninUtils.openSettingsForAllAccounts() to try
+     Settings.ACTION_ADD_ACCOUNT (EXTRA_ACCOUNT_TYPES={"com.google"}) before
+     ACTION_SYNC_SETTINGS, and add openWebGoogleSignin("https://accounts.google.com/").
+  4. Wrap all 5 add-account launch sites (SigninFirstRunFragment,
+     SigninAndHistorySyncActivity, BottomSheetSigninAndHistorySyncCoordinator,
+     AccountPickerBottomSheetMediator, SigninBridge) with null/activity/throwable
+     checks and graceful FRE completion + web Google sign-in fallback.
+
+Note: Web Google sign-in works natively across Gmail, Drive, YouTube, and Search.
+Browser-level Google Sync servers require Google-authorized OAuth credentials
+supplied via optional build secrets (GOOGLE_API_KEY, GOOGLE_DEFAULT_CLIENT_ID,
+GOOGLE_DEFAULT_CLIENT_SECRET).
+---
+--- a/components/signin/public/android/java/src/org/chromium/components/signin/NullAccountManagerDelegate.java
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/NullAccountManagerDelegate.java
+@@ -5,19 +5,39 @@
+ package org.chromium.components.signin;
+ 
+ import android.accounts.Account;
++import android.accounts.AccountManager;
+ import android.app.Activity;
++import android.content.Context;
+ import android.content.Intent;
++import android.os.Build;
+ import android.os.Bundle;
++import android.os.Handler;
++import android.os.Looper;
+ 
+ import org.chromium.base.Callback;
++import org.chromium.base.ContextUtils;
++import org.chromium.base.Log;
++import org.chromium.base.ThreadUtils;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.NullUnmarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.google_apis.gaia.GaiaId;
+ 
+-/** Default empty implementation of {@link AccountManagerDelegate}. */
++/**
++ * Default implementation of {@link AccountManagerDelegate} used on open-source builds where
++ * proprietary Play Services account bridges are absent.
++ *
++ * <p>Shriradhakrishna Anveshaka note: never throws {@link UnsupportedOperationException} on
++ * account-addition flows. Attempts Android's standard {@link AccountManager#addAccount} for
++ * {@code "com.google"} defensively and returns {@code null} on any error so callers fall back
++ * cleanly to Android Settings ({@code Settings.ACTION_ADD_ACCOUNT}) or web sign-in at
++ * {@code https://accounts.google.com/}. Browser-level Google Sync servers require Google-authorized
++ * OAuth credentials supplied via optional CI build secrets.
++ */
+ @NullMarked
+ public class NullAccountManagerDelegate implements AccountManagerDelegate {
++    private static final String TAG = "NullAccountMgrDel";
++    private static final String GOOGLE_ACCOUNT_TYPE = "com.google";
+ 
+     public NullAccountManagerDelegate() {}
+ 
+@@ -31,15 +51,18 @@
+ 
+     @Override
+     @NullUnmarked
+-    public AccessTokenData getAccessToken(Account account, String authTokenScope) {
+-        throw new UnsupportedOperationException(
+-                "NullAccountManagerDelegate does not implement getAccessToken");
++    public AccessTokenData getAccessToken(Account account, String authTokenScope)
++            throws AuthException {
++        throw new AuthException(
++                AuthException.NONTRANSIENT,
++                "Browser-level OAuth token service requires authorized OAuth credentials.",
++                new UnsupportedOperationException(
++                        "NullAccountManagerDelegate does not implement getAccessToken"));
+     }
+ 
+     @Override
+     public void invalidateAccessToken(String authToken) throws AuthException {
+-        throw new UnsupportedOperationException(
+-                "NullAccountManagerDelegate does not implement invalidateAccessToken");
++        // No-op on open-source builds without browser-level OAuth token delegation.
+     }
+ 
+     @Override
+@@ -50,27 +73,64 @@
+     @Override
+     public void createAddAccountIntent(
+             @Nullable String prefilledEmail, Callback<@Nullable Intent> callback) {
+-        throw new UnsupportedOperationException(
+-                "NullAccountManagerDelegate does not implement createAddAccountIntent");
++        try {
++            Context context = ContextUtils.getApplicationContext();
++            AccountManager accountManager = context == null ? null : AccountManager.get(context);
++            if (accountManager == null) {
++                ThreadUtils.runOnUiThread(() -> callback.onResult(null));
++                return;
++            }
++            Bundle options = new Bundle();
++            if (prefilledEmail != null && !prefilledEmail.isEmpty()) {
++                options.putString("email", prefilledEmail);
++            }
++            accountManager.addAccount(
++                    GOOGLE_ACCOUNT_TYPE,
++                    null,
++                    null,
++                    options,
++                    null,
++                    future -> {
++                        Intent addAccountIntent = null;
++                        try {
++                            Bundle bundle = future == null ? null : future.getResult();
++                            if (bundle != null) {
++                                addAccountIntent =
++                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
++                                                ? bundle.getParcelable(
++                                                        AccountManager.KEY_INTENT, Intent.class)
++                                                : bundle.getParcelable(AccountManager.KEY_INTENT);
++                            }
++                        } catch (Throwable t) {
++                            Log.w(TAG, "Android addAccount unavailable; using fallback.", t);
++                            addAccountIntent = null;
++                        }
++                        final @Nullable Intent result = addAccountIntent;
++                        ThreadUtils.runOnUiThread(() -> callback.onResult(result));
++                    },
++                    new Handler(Looper.getMainLooper()));
++        } catch (Throwable t) {
++            Log.w(TAG, "Failed to initiate Android addAccount intent; using fallback.", t);
++            ThreadUtils.runOnUiThread(() -> callback.onResult(null));
++        }
+     }
+ 
+     @Override
+     public void updateCredentials(
+             Account account, Activity activity, final @Nullable Callback<Boolean> callback) {
+-        throw new UnsupportedOperationException(
+-                "NullAccountManagerDelegate does not implement updateCredentials");
++        if (callback != null) {
++            ThreadUtils.runOnUiThread(() -> callback.onResult(false));
++        }
+     }
+ 
+     @Override
+     public @Nullable GaiaId getAccountGaiaId(String accountEmail) {
+-        throw new UnsupportedOperationException(
+-                "NullAccountManagerDelegate does not implement getAccountGaiaId");
++        return null;
+     }
+ 
+     @Override
+     public void confirmCredentials(
+             Account account, @Nullable Activity activity, Callback<@Nullable Bundle> callback) {
+-        throw new UnsupportedOperationException(
+-                "NullAccountManagerDelegate does not implement confirmCredentials");
++        ThreadUtils.runOnUiThread(() -> callback.onResult(null));
+     }
+ }
+--- a/components/signin/public/android/java/src/org/chromium/components/signin/AccountManagerFacadeImpl.java
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/AccountManagerFacadeImpl.java
+@@ -573,12 +573,18 @@
+     public void createAddAccountIntent(
+             @Nullable String prefilledEmail, Callback<@Nullable Intent> callback) {
+         RecordUserAction.record("Signin_AddAccountToDevice");
+-        mDelegate.createAddAccountIntent(
+-                prefilledEmail,
+-                intent -> {
+-                    recordCreateAddAccountIntentResult(intent != null);
+-                    callback.onResult(intent);
+-                });
++        try {
++            mDelegate.createAddAccountIntent(
++                    prefilledEmail,
++                    intent -> {
++                        recordCreateAddAccountIntentResult(intent != null);
++                        callback.onResult(intent);
++                    });
++        } catch (Throwable t) {
++            Log.w(TAG, "AccountManagerDelegate.createAddAccountIntent threw; falling back.", t);
++            recordCreateAddAccountIntentResult(false);
++            ThreadUtils.runOnUiThread(() -> callback.onResult(null));
++        }
+     }
+ 
+     @Override
+--- a/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/SigninUtils.java
++++ b/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/SigninUtils.java
+@@ -8,6 +8,7 @@
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.res.Configuration;
++import android.net.Uri;
+ import android.provider.Settings;
+ import android.text.TextUtils;
+ import android.view.View;
+@@ -33,10 +34,47 @@
+      * @param activity Activity to use when starting the Activity.
+      * @return Whether or not Android accepted the Intent.
+      */
+-    public static boolean openSettingsForAllAccounts(Activity activity) {
+-        Intent intent = new Intent(Settings.ACTION_SYNC_SETTINGS);
+-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+-        return IntentUtils.safeStartActivity(activity, intent);
++    public static final String WEB_GOOGLE_SIGNIN_URL = "https://accounts.google.com/";
++
++    public static boolean openSettingsForAllAccounts(@Nullable Activity activity) {
++        if (activity == null) {
++            return false;
++        }
++        try {
++            Intent addIntent = new Intent(Settings.ACTION_ADD_ACCOUNT);
++            addIntent.putExtra(Settings.EXTRA_ACCOUNT_TYPES, new String[] {"com.google"});
++            addIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++            if (IntentUtils.safeStartActivity(activity, addIntent)) {
++                return true;
++            }
++        } catch (Throwable ignored) {
++            // Fall through to general account sync settings.
++        }
++        try {
++            Intent intent = new Intent(Settings.ACTION_SYNC_SETTINGS);
++            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++            return IntentUtils.safeStartActivity(activity, intent);
++        } catch (Throwable ignored) {
++            return false;
++        }
++    }
++
++    /**
++     * Opens Google web sign-in in this browser as a crash-proof fallback when Android account
++     * settings or Play Services add-account bridges are unavailable.
++     */
++    public static boolean openWebGoogleSignin(@Nullable Context context) {
++        if (context == null) {
++            return false;
++        }
++        try {
++            Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(WEB_GOOGLE_SIGNIN_URL));
++            webIntent.setPackage(context.getPackageName());
++            webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++            return IntentUtils.safeStartActivity(context, webIntent);
++        } catch (Throwable ignored) {
++            return false;
++        }
+     }
+ 
+     /**
+--- a/chrome/android/java/src/org/chromium/chrome/browser/signin/SigninFirstRunFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/signin/SigninFirstRunFragment.java
+@@ -259,15 +259,33 @@
+                 .createAddAccountIntent(
+                         accountEmail,
+                         (@Nullable Intent intent) -> {
++                            Activity activity = getActivity();
++                            if (activity == null || !isAdded()) {
++                                return;
++                            }
+                             if (intent != null) {
+-                                startActivityForResult(intent, ADD_ACCOUNT_REQUEST_CODE);
++                                try {
++                                    startActivityForResult(intent, ADD_ACCOUNT_REQUEST_CODE);
++                                    return;
++                                } catch (Throwable ignored) {
++                                    // Fall through to native Android Add Account / web sign-in.
++                                }
++                            }
++
++                            // Try Android's native Add Account / Sync Settings screen first.
++                            if (SigninUtils.openSettingsForAllAccounts(activity)) {
++                                mFullscreenSigninCoordinator.onAddAccountCanceled();
+                                 return;
+                             }
+ 
+-                            // AccountManagerFacade couldn't create intent, use SigninUtils to open
+-                            // settings instead.
+-                            SigninUtils.openSettingsForAllAccounts(getActivity());
+-                            mFullscreenSigninCoordinator.onAddAccountCanceled();
++                            // If system account UI is unavailable, finish FRE gracefully and open
++                            // Google web sign-in so Gmail, Drive, YouTube, and Search work natively.
++                            Context appContext = activity.getApplicationContext();
++                            exitFirstRun();
++                            PostTask.postDelayedTask(
++                                    TaskTraits.UI_DEFAULT,
++                                    () -> SigninUtils.openWebGoogleSignin(appContext),
++                                    FirstRunUtils.getSkipTosExitDelayMs() + 150);
+                         });
+     }
+ 
+--- a/chrome/android/java/src/org/chromium/chrome/browser/signin/SigninAndHistorySyncActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/signin/SigninAndHistorySyncActivity.java
+@@ -353,18 +353,27 @@
+                                 SigninMetricsUtils.logAddAccountStateHistogram(State.FAILED);
+                                 return;
+                             }
+-                            if (intent == null) {
+-                                // AccountManagerFacade couldn't create the intent, use SigninUtils
+-                                // to open settings instead.
+-                                SigninMetricsUtils.logAddAccountStateHistogram(State.FAILED);
+-                                SigninUtils.openSettingsForAllAccounts(this);
+-                                assumeNonNull(mCoordinator);
+-                                mCoordinator.onAddAccountCanceled();
++                            if (intent != null) {
++                                try {
++                                    SigninMetricsUtils.logAddAccountStateHistogram(State.STARTED);
++                                    mIsWaitingForAddAccountResult = true;
++                                    startActivityForResult(intent, ADD_ACCOUNT_REQUEST_CODE);
++                                    return;
++                                } catch (Throwable ignored) {
++                                    mIsWaitingForAddAccountResult = false;
++                                }
++                            }
++                            // AccountManagerFacade couldn't launch the intent; fall back to
++                            // Android Add Account Settings or web Google sign-in.
++                            SigninMetricsUtils.logAddAccountStateHistogram(State.FAILED);
++                            if (!SigninUtils.openSettingsForAllAccounts(this)) {
++                                SigninUtils.openWebGoogleSignin(this);
++                                finish();
+                                 return;
+                             }
+-                            SigninMetricsUtils.logAddAccountStateHistogram(State.STARTED);
+-                            mIsWaitingForAddAccountResult = true;
+-                            startActivityForResult(intent, ADD_ACCOUNT_REQUEST_CODE);
++                            if (mCoordinator != null) {
++                                mCoordinator.onAddAccountCanceled();
++                            }
+                         });
+     }
+ 
+--- a/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/BottomSheetSigninAndHistorySyncCoordinator.java
++++ b/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/BottomSheetSigninAndHistorySyncCoordinator.java
+@@ -455,18 +455,24 @@
+                     .createAddAccountIntent(
+                             null,
+                             intent -> {
+-                                if (intent == null) {
+-                                    // AccountManagerFacade couldn't create the intent, use
+-                                    // SigninUtils to open settings instead.
+-                                    SigninMetricsUtils.logAddAccountStateHistogram(State.FAILED);
+-                                    SigninUtils.openSettingsForAllAccounts(mActivity);
+-                                    return;
++                                if (intent != null) {
++                                    try {
++                                        SigninMetricsUtils.logAddAccountStateHistogram(
++                                                State.STARTED);
++                                        Bundle configBundle =
++                                                SigninAndHistorySyncBundleHelper.getBundle(
++                                                        mConfig, mDelegateContext);
++                                        mActivityResultTracker.startActivity(
++                                                this, intent, configBundle);
++                                        return;
++                                    } catch (Throwable ignored) {
++                                        // Fall through to Settings / web sign-in fallback.
++                                    }
++                                }
++                                SigninMetricsUtils.logAddAccountStateHistogram(State.FAILED);
++                                if (!SigninUtils.openSettingsForAllAccounts(mActivity)) {
++                                    SigninUtils.openWebGoogleSignin(mActivity);
+                                 }
+-                                SigninMetricsUtils.logAddAccountStateHistogram(State.STARTED);
+-                                Bundle configBundle =
+-                                        SigninAndHistorySyncBundleHelper.getBundle(
+-                                                mConfig, mDelegateContext);
+-                                mActivityResultTracker.startActivity(this, intent, configBundle);
+                             });
+         } else {
+             mActivityDelegate.addAccount();
+--- a/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/account_picker/AccountPickerBottomSheetMediator.java
++++ b/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/account_picker/AccountPickerBottomSheetMediator.java
+@@ -328,14 +328,17 @@
+         mAccountManagerFacade.createAddAccountIntent(
+                 null,
+                 intent -> {
+-                    if (intent == null) {
+-                        // AccountManagerFacade couldn't create intent, use SigninUtils to open
+-                        // settings instead.
+-                        SigninUtils.openSettingsForAllAccounts(mActivity);
+-                        return;
++                    if (intent != null) {
++                        try {
++                            mWindowAndroid.showIntent(intent, onAddAccountCompleted, null);
++                            return;
++                        } catch (Throwable ignored) {
++                            // Fall through to Settings / web sign-in fallback.
++                        }
++                    }
++                    if (!SigninUtils.openSettingsForAllAccounts(mActivity)) {
++                        SigninUtils.openWebGoogleSignin(mActivity);
+                     }
+-
+-                    mWindowAndroid.showIntent(intent, onAddAccountCompleted, null);
+                 });
+     }
+ 
+--- a/chrome/android/java/src/org/chromium/chrome/browser/signin/SigninBridge.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/signin/SigninBridge.java
+@@ -160,25 +160,27 @@
+         accountManagerFacade.createAddAccountIntent(
+                 prefilledEmail,
+                 (@Nullable Intent intent) -> {
+-                    if (intent == null) {
+-                        // AccountManagerFacade couldn't create intent, use SigninUtils to open
+-                        // settings instead.
+-                        Activity activity = windowAndroid.getActivity().get();
+-                        if (activity != null) {
+-                            SigninUtils.openSettingsForAllAccounts(activity);
++                    if (intent != null) {
++                        try {
++                            windowAndroid.showIntent(
++                                    intent,
++                                    getIntentCallback(
++                                            tab,
++                                            prefilledEmail,
++                                            continueUrl,
++                                            factory,
++                                            initialTabURL,
++                                            extensionName),
++                                    null);
++                            return;
++                        } catch (Throwable ignored) {
++                            // Fall through to Settings / web sign-in fallback.
+                         }
+-                        return;
+                     }
+-                    windowAndroid.showIntent(
+-                            intent,
+-                            getIntentCallback(
+-                                    tab,
+-                                    prefilledEmail,
+-                                    continueUrl,
+-                                    factory,
+-                                    initialTabURL,
+-                                    extensionName),
+-                            null);
++                    Activity activity = windowAndroid.getActivity().get();
++                    if (activity != null && !SigninUtils.openSettingsForAllAccounts(activity)) {
++                        SigninUtils.openWebGoogleSignin(activity);
++                    }
+                 });
+     }
+ 

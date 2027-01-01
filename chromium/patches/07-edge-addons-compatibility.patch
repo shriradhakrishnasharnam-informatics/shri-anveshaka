@@ -1,0 +1,699 @@
+From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
+Subject: [PATCH 07/07] Full native Microsoft Edge Add-ons Store compatibility
+
+Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+Copyright (C) 2026 Shriradhakrishnasharnam Informatics
+Founder: B. R. Shriradhakrishnasharnam
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Enables end-to-end 1-click extension installation from
+https://microsoftedge.microsoft.com/addons without affecting Chrome Web Store
+(chromewebstore.google.com), Google sites, or general web browsing:
+  1. Adds strict Edge Add-ons URL helpers in extensions/common/extension_urls.{h,cc}
+     (IsEdgeAddonsHost, IsEdgeAddonsCrxUrl, IsEdgeAddonsUpdateUrl) without
+     modifying existing Chrome Web Store IsWebstore* checks.
+  2. Registers ShriradhakrishnaDualStoreExtensionBridge and adds
+     ShriradhakrishnaEdgeAddonsThrottle (site-scoped Desktop Edge User-Agent +
+     Sec-CH-UA* Client Hints strictly matching the build's Chromium version on
+     microsoftedge.microsoft.com and edge.microsoft.com, automatically clearing
+     only its own override when navigating elsewhere).
+  3. Injects an idempotent isolated-world hook on
+     microsoftedge.microsoft.com/addons that unlocks the "Get" button and routes
+     clicks to https://edge.microsoft.com/extensionwebstorebase/v1/crx?
+     response=redirect&x=id%3D<ID>%26installsource%3Dondemand%26uc.
+  4. Treats Edge Add-ons .crx downloads (including application/octet-stream CDN
+     redirects from msedgeextensions.sf.tlu.dl.delivery.mp.microsoft.com) as
+     trusted user-initiated installs via CrxInstaller + ExtensionInstallPrompt.
+  5. Whitelists Edge Add-ons update_url in InstallVerifier::MustRemainDisabled
+     so installed Edge extensions stay enabled across restarts.
+---
+--- a/extensions/common/extension_urls.h
++++ b/extensions/common/extension_urls.h
+@@ -147,6 +147,12 @@
+ // Returns true if the origin points to an URL used for safebrowsing.
+ bool IsSafeBrowsingUrl(const GURL& url);
+ 
++// Shriradhakrishna Anveshaka — Microsoft Edge Add-ons helpers (strictly scoped;
++// never alters Chrome Web Store IsWebstore* checks).
++bool IsEdgeAddonsHost(const GURL& url);
++bool IsEdgeAddonsCrxUrl(const GURL& url);
++bool IsEdgeAddonsUpdateUrl(const GURL& update_url);
++
+ }  // namespace extension_urls
+ 
+ #endif  // EXTENSIONS_COMMON_EXTENSION_URLS_H_
+--- a/extensions/common/extension_urls.cc
++++ b/extensions/common/extension_urls.cc
+@@ -181,6 +181,43 @@
+   return origin.IsSameOriginWith(GURL(kChromeWebstoreApiURL));
+ }
+ 
++bool IsEdgeAddonsHost(const GURL& url) {
++  if (!url.SchemeIsHTTPOrHTTPS()) {
++    return false;
++  }
++  const std::string_view host = url.host();
++  return host == "microsoftedge.microsoft.com" || host == "edge.microsoft.com";
++}
++
++bool IsEdgeAddonsCrxUrl(const GURL& url) {
++  if (!url.SchemeIsHTTPOrHTTPS()) {
++    return false;
++  }
++  const std::string_view host = url.host();
++  const std::string_view path = url.path();
++  if (host == "edge.microsoft.com" &&
++      base::StartsWith(path, "/extensionwebstorebase/v1/crx",
++                       base::CompareCase::INSENSITIVE_ASCII)) {
++    return true;
++  }
++  if ((host == "msedgeextensions.sf.tlu.dl.delivery.mp.microsoft.com" ||
++       (base::StartsWith(host, "msedgeextensions.",
++                         base::CompareCase::INSENSITIVE_ASCII) &&
++        base::EndsWith(host, ".dl.delivery.mp.microsoft.com",
++                       base::CompareCase::INSENSITIVE_ASCII))) &&
++      base::EndsWith(path, ".crx", base::CompareCase::INSENSITIVE_ASCII)) {
++    return true;
++  }
++  return false;
++}
++
++bool IsEdgeAddonsUpdateUrl(const GURL& update_url) {
++  return update_url.SchemeIsHTTPOrHTTPS() &&
++         update_url.host() == "edge.microsoft.com" &&
++         base::StartsWith(update_url.path(), "/extensionwebstorebase/v1/crx",
++                          base::CompareCase::INSENSITIVE_ASCII);
++}
++
+ bool IsBlocklistUpdateUrl(const GURL& url) {
+   extensions::ExtensionsClient* client = extensions::ExtensionsClient::Get();
+   if (client)
+--- a/extensions/browser/extension_util.cc
++++ b/extensions/browser/extension_util.cc
+@@ -36,6 +36,7 @@
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_id.h"
+ #include "extensions/common/extension_set.h"
++#include "extensions/common/extension_urls.h"
+ #include "extensions/common/feature_switch.h"
+ #include "extensions/common/features/feature.h"
+ #include "extensions/common/manifest.h"
+@@ -658,6 +659,15 @@
+   if (download_item.GetMimeType() == Extension::kMimeType) {
+     return true;
+   }
++  // Microsoft Edge Add-ons CDN occasionally serves signed .crx packages as
++  // application/octet-stream rather than application/x-chrome-extension.
++  if (extension_urls::IsEdgeAddonsCrxUrl(download_item.GetOriginalUrl()) ||
++      extension_urls::IsEdgeAddonsCrxUrl(download_item.GetURL()) ||
++      (extension_urls::IsEdgeAddonsHost(download_item.GetReferrerUrl()) &&
++       base::EndsWith(download_item.GetURL().path(), ".crx",
++                      base::CompareCase::INSENSITIVE_ASCII))) {
++    return true;
++  }
+   return false;
+ }
+ 
+--- a/extensions/browser/install_verifier.cc
++++ b/extensions/browser/install_verifier.cc
+@@ -38,6 +38,7 @@
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_id.h"
+ #include "extensions/common/extension_set.h"
++#include "extensions/common/extension_urls.h"
+ #include "extensions/common/manifest.h"
+ #include "extensions/common/manifest_handlers/manifest_url_handlers.h"
+ #include "extensions/common/switches.h"
+@@ -264,6 +265,12 @@
+     return false;
+   if (extension->location() == mojom::ManifestLocation::kComponent)
+     return false;
++  // Allow extensions installed from Microsoft Edge Add-ons without disabling
++  // them on restart as "not listed in the Chrome Web Store".
++  if (extension_urls::IsEdgeAddonsUpdateUrl(
++          ManifestURL::GetUpdateURL(extension))) {
++    return false;
++  }
+   if (AllowedByEnterprisePolicy(extension->id()) &&
+       !ExtensionsBrowserClient::Get()
+            ->GetExtensionManagementClient(context_)
+--- a/chrome/browser/download/download_crx_util.cc
++++ b/chrome/browser/download/download_crx_util.cc
+@@ -9,6 +9,7 @@
+ #include <memory>
+ 
+ #include "base/auto_reset.h"
++#include "base/strings/string_util.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/extensions/browser_window_util.h"
+ #include "chrome/browser/extensions/extension_install_prompt.h"
+@@ -89,8 +90,17 @@
+ }
+ }  // namespace
+ 
++bool IsEdgeAddonsDownload(const DownloadItem& item) {
++  return extension_urls::IsEdgeAddonsCrxUrl(item.GetOriginalUrl()) ||
++         extension_urls::IsEdgeAddonsCrxUrl(item.GetURL()) ||
++         (extension_urls::IsEdgeAddonsHost(item.GetReferrerUrl()) &&
++          base::EndsWith(item.GetURL().path(), ".crx",
++                         base::CompareCase::INSENSITIVE_ASCII));
++}
++
+ bool OffStoreInstallAllowedByPrefs(Profile* profile, const DownloadItem& item) {
+   return g_allow_offstore_install_for_testing ||
++         IsEdgeAddonsDownload(item) ||
+          extensions::ExtensionManagementFactory::GetForBrowserContext(profile)
+              ->IsOffstoreInstallAllowed(item.GetURL(), item.GetReferrerUrl());
+ }
+@@ -123,6 +133,7 @@
+ bool IsTrustedExtensionDownload(Profile* profile, const DownloadItem& item) {
+   return extensions::util::IsExtensionDownload(item) &&
+          (OffStoreInstallAllowedByPrefs(profile, item) ||
++          IsEdgeAddonsDownload(item) ||
+           extension_urls::IsWebstoreUpdateUrl(item.GetOriginalUrl()) ||
+           extension_urls::IsWebstoreDomain(item.GetOriginalUrl()));
+ }
+--- a/chrome/browser/extensions/shriradhakrishna_dual_store_bridge.h
++++ b/chrome/browser/extensions/shriradhakrishna_dual_store_bridge.h
+@@ -37,6 +37,27 @@
+                               std::string_view extension_id,
+                               std::string_view chromium_version = "159.0.8154.112");
+ 
++// Returns true strictly for Microsoft Edge Add-ons hosts
++// (microsoftedge.microsoft.com and edge.microsoft.com). Never matches
++// chromewebstore.google.com, Google sites, or arbitrary domains.
++bool IsEdgeAddonsHost(std::string_view host);
++
++// Returns true if |url| is a Microsoft Edge Add-ons listing/detail URL.
++bool IsEdgeAddonsDetailUrl(std::string_view url);
++
++// Extracts a 32-char extension ID ([a-p]{32}) strictly from a
++// microsoftedge.microsoft.com/addons/detail/.../<id> URL.
++std::string ExtractEdgeExtensionIdFromUrl(std::string_view url);
++
++// Builds a Desktop Microsoft Edge User-Agent string strictly matching the
++// browser's real Chromium major version (e.g., "159").
++std::string BuildEdgeDesktopUserAgent(std::string_view major_version);
++
++// Builds Sec-CH-UA and Sec-CH-UA-Full-Version-List structured headers matching
++// Desktop Microsoft Edge for Edge Add-ons origins only.
++std::string BuildEdgeSecChUa(std::string_view major_version);
++std::string BuildEdgeSecChUaFullVersionList(std::string_view full_version);
++
+ }  // namespace shriradhakrishna::extensions
+ 
+ #endif  // CHROME_BROWSER_EXTENSIONS_SHRIRADHAKRISHNA_DUAL_STORE_BRIDGE_H_
+--- a/chrome/browser/extensions/shriradhakrishna_dual_store_bridge.cc
++++ b/chrome/browser/extensions/shriradhakrishna_dual_store_bridge.cc
+@@ -84,4 +84,79 @@
+          "&acceptformat=crx2,crx3&x=id%3D" + std::string(extension_id) + "%26uc";
+ }
+ 
++bool IsEdgeAddonsHost(std::string_view host) {
++  std::string lower;
++  lower.reserve(host.size());
++  for (unsigned char ch : host) {
++    lower.push_back(static_cast<char>(std::tolower(ch)));
++  }
++  return lower == "microsoftedge.microsoft.com" ||
++         lower == "edge.microsoft.com";
++}
++
++bool IsEdgeAddonsDetailUrl(std::string_view url) {
++  const size_t scheme_pos = url.find("://");
++  if (scheme_pos == std::string_view::npos) {
++    return false;
++  }
++  std::string_view rest = url.substr(scheme_pos + 3);
++  const size_t path_pos = rest.find('/');
++  if (path_pos == std::string_view::npos) {
++    return false;
++  }
++  std::string_view host = rest.substr(0, path_pos);
++  std::string_view path = rest.substr(path_pos);
++  std::string lower_host;
++  lower_host.reserve(host.size());
++  for (unsigned char ch : host) {
++    lower_host.push_back(static_cast<char>(std::tolower(ch)));
++  }
++  if (lower_host != "microsoftedge.microsoft.com") {
++    return false;
++  }
++  return path.find("/addons/detail/") == 0;
++}
++
++std::string ExtractEdgeExtensionIdFromUrl(std::string_view url) {
++  if (!IsEdgeAddonsDetailUrl(url)) {
++    return {};
++  }
++  const size_t query_pos = url.find_first_of("?#");
++  std::string_view clean = (query_pos == std::string_view::npos)
++                               ? url
++                               : url.substr(0, query_pos);
++  while (!clean.empty() && clean.back() == '/') {
++    clean.remove_suffix(1);
++  }
++  const size_t last_slash = clean.rfind('/');
++  if (last_slash == std::string_view::npos || last_slash + 1 >= clean.size()) {
++    return {};
++  }
++  std::string_view candidate = clean.substr(last_slash + 1);
++  if (IsValidExtensionId(candidate)) {
++    return std::string(candidate);
++  }
++  return ExtractIdToken(clean);
++}
++
++std::string BuildEdgeDesktopUserAgent(std::string_view major_version) {
++  std::string major = major_version.empty() ? "159" : std::string(major_version);
++  return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
++         "(KHTML, like Gecko) Chrome/" +
++         major + ".0.0.0 Safari/537.36 Edg/" + major + ".0.0.0";
++}
++
++std::string BuildEdgeSecChUa(std::string_view major_version) {
++  std::string major = major_version.empty() ? "159" : std::string(major_version);
++  return "\"Not-A.Brand\";v=\"99\", \"Microsoft Edge\";v=\"" + major +
++         "\", \"Chromium\";v=\"" + major + "\"";
++}
++
++std::string BuildEdgeSecChUaFullVersionList(std::string_view full_version) {
++  std::string full =
++      full_version.empty() ? "159.0.0.0" : std::string(full_version);
++  return "\"Not-A.Brand\";v=\"99.0.0.0\", \"Microsoft Edge\";v=\"" +
++         full + "\", \"Chromium\";v=\"" + full + "\"";
++}
++
+ }  // namespace shriradhakrishna::extensions
+--- /dev/null
++++ b/chrome/browser/extensions/shriradhakrishna_edge_addons_throttle.h
+@@ -0,0 +1,79 @@
++// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
++// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
++// Founder: B. R. Shriradhakrishnasharnam
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++#ifndef CHROME_BROWSER_EXTENSIONS_SHRIRADHAKRISHNA_EDGE_ADDONS_THROTTLE_H_
++#define CHROME_BROWSER_EXTENSIONS_SHRIRADHAKRISHNA_EDGE_ADDONS_THROTTLE_H_
++
++#include "content/public/browser/navigation_throttle.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "content/public/browser/web_contents_user_data.h"
++
++namespace content {
++class NavigationHandle;
++class NavigationThrottleRegistry;
++class RenderFrameHost;
++class WebContents;
++}  // namespace content
++
++namespace extensions {
++
++// Observes microsoftedge.microsoft.com/addons tabs and wires the native Get
++// button click directly to Edge's official signed .crx endpoint in an isolated
++// world, without touching Chrome Web Store or any other origin.
++class ShriradhakrishnaEdgeAddonsHelper
++    : public content::WebContentsObserver,
++      public content::WebContentsUserData<ShriradhakrishnaEdgeAddonsHelper> {
++ public:
++  ~ShriradhakrishnaEdgeAddonsHelper() override;
++
++  ShriradhakrishnaEdgeAddonsHelper(const ShriradhakrishnaEdgeAddonsHelper&) =
++      delete;
++  ShriradhakrishnaEdgeAddonsHelper& operator=(
++      const ShriradhakrishnaEdgeAddonsHelper&) = delete;
++
++  // content::WebContentsObserver:
++  void DidFinishLoad(content::RenderFrameHost* render_frame_host,
++                     const GURL& validated_url) override;
++  void DidFinishNavigation(
++      content::NavigationHandle* navigation_handle) override;
++
++ private:
++  explicit ShriradhakrishnaEdgeAddonsHelper(content::WebContents* web_contents);
++  friend class content::WebContentsUserData<ShriradhakrishnaEdgeAddonsHelper>;
++
++  void MaybeInjectGetButtonHook(content::RenderFrameHost* rfh, const GURL& url);
++
++  WEB_CONTENTS_USER_DATA_KEY_DECL();
++};
++
++// NavigationThrottle that applies a site-scoped Desktop Microsoft Edge
++// User-Agent and Client Hints strictly on microsoftedge.microsoft.com and
++// edge.microsoft.com (matching the build's real Chromium version), clearing its
++// own override immediately when navigating to any other host.
++class ShriradhakrishnaEdgeAddonsThrottle : public content::NavigationThrottle {
++ public:
++  explicit ShriradhakrishnaEdgeAddonsThrottle(
++      content::NavigationThrottleRegistry& registry);
++  ~ShriradhakrishnaEdgeAddonsThrottle() override;
++
++  ShriradhakrishnaEdgeAddonsThrottle(
++      const ShriradhakrishnaEdgeAddonsThrottle&) = delete;
++  ShriradhakrishnaEdgeAddonsThrottle& operator=(
++      const ShriradhakrishnaEdgeAddonsThrottle&) = delete;
++
++  static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);
++
++  // content::NavigationThrottle:
++  ThrottleCheckResult WillStartRequest() override;
++  ThrottleCheckResult WillRedirectRequest() override;
++  const char* GetNameForLogging() override;
++
++ private:
++  void ApplyOrClearEdgeIdentity();
++};
++
++}  // namespace extensions
++
++#endif  // CHROME_BROWSER_EXTENSIONS_SHRIRADHAKRISHNA_EDGE_ADDONS_THROTTLE_H_
+--- /dev/null
++++ b/chrome/browser/extensions/shriradhakrishna_edge_addons_throttle.cc
+@@ -0,0 +1,280 @@
++// Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
++// Copyright (C) 2026 Shriradhakrishnasharnam Informatics
++// Founder: B. R. Shriradhakrishnasharnam
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++#include "chrome/browser/extensions/shriradhakrishna_edge_addons_throttle.h"
++
++#include <memory>
++#include <string>
++
++#include "base/functional/callback_helpers.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "chrome/browser/extensions/shriradhakrishna_dual_store_bridge.h"
++#include "components/version_info/version_info.h"
++#include "content/public/browser/navigation_handle.h"
++#include "content/public/browser/navigation_throttle_registry.h"
++#include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/common/isolated_world_ids.h"
++#include "extensions/common/extension_urls.h"
++#include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
++#include "url/gurl.h"
++
++namespace extensions {
++namespace {
++
++constexpr int32_t kEdgeAddonsIsolatedWorldId =
++    content::ISOLATED_WORLD_ID_CONTENT_END + 1;
++
++// Isolated-world hook restricted strictly to microsoftedge.microsoft.com/addons.
++// Keeps the "Get" button unlocked when Edge's JS checks proprietary browser
++// APIs, and converts clicking "Get" into a user-initiated download from the
++// official Edge CRX endpoint so Chromium's native CrxInstaller permission
++// confirmation dialog launches seamlessly.
++constexpr char kEdgeAddonsHookJs[] = R"JS(
++(() => {
++  if (window.__srkEdgeAddonsHooked) return;
++  window.__srkEdgeAddonsHooked = true;
++
++  const ID_RE = /^[a-p]{32}$/;
++  const DETAIL_RE = /\/addons\/detail\/[^/]+\/([a-p]{32})(?:[/?#]|$)/i;
++  const SKIP_RE = /\b(remove|uninstall|installed|disable|enable|rate|review|share|report)\b|हटा|अस्थापित|समीक्षा/i;
++  const GET_RE = /^(get|get extension|add extension|install|प्राप्त करें|इंस्टॉल करें|एक्सटेंशन जोड़ें)$/i;
++
++  function buildCrxUrl(id) {
++    return "https://edge.microsoft.com/extensionwebstorebase/v1/crx" +
++           "?response=redirect&x=id%3D" + id +
++           "%26installsource%3Dondemand%26uc";
++  }
++
++  function extractIdFromElement(el) {
++    let cur = el;
++    for (let i = 0; i < 6 && cur; i++, cur = cur.parentElement) {
++      if (cur.id && cur.id.startsWith("getOrRemoveButton-")) {
++        const candidate = cur.id.slice("getOrRemoveButton-".length).toLowerCase();
++        if (ID_RE.test(candidate)) return candidate;
++      }
++      if (cur.tagName === "A" && cur.href) {
++        const m = cur.href.match(DETAIL_RE);
++        if (m) return m[1].toLowerCase();
++      }
++      const nestedLink = cur.querySelector && cur.querySelector('a[href*="/addons/detail/"]');
++      if (nestedLink && nestedLink.href && i >= 1) {
++        const m = nestedLink.href.match(DETAIL_RE);
++        if (m) return m[1].toLowerCase();
++      }
++    }
++    const pm = location.pathname.match(DETAIL_RE);
++    return pm ? pm[1].toLowerCase() : null;
++  }
++
++  function isGetButton(el) {
++    const label = (el.textContent || el.getAttribute("aria-label") || "").trim();
++    if (!label || SKIP_RE.test(label)) return false;
++    if (el.id && el.id.startsWith("getOrRemoveButton-")) return true;
++    return GET_RE.test(label);
++  }
++
++  function unlockGetButtons() {
++    if (!location.pathname.startsWith("/addons")) return;
++    const btns = document.querySelectorAll('[id^="getOrRemoveButton-"]');
++    for (const btn of btns) {
++      if (!isGetButton(btn)) continue;
++      if (btn.disabled) btn.disabled = false;
++      if (btn.hasAttribute("disabled")) btn.removeAttribute("disabled");
++      if (btn.getAttribute("aria-disabled") === "true") {
++        btn.setAttribute("aria-disabled", "false");
++      }
++    }
++  }
++
++  document.addEventListener("click", (ev) => {
++    const target = ev.target && ev.target.closest
++      ? ev.target.closest('button, [role="button"], [id^="getOrRemoveButton-"]')
++      : null;
++    if (!target || !isGetButton(target)) return;
++    const id = extractIdFromElement(target);
++    if (!id) return;
++    ev.preventDefault();
++    ev.stopPropagation();
++    const a = document.createElement("a");
++    a.href = buildCrxUrl(id);
++    a.rel = "noopener";
++    document.body.appendChild(a);
++    a.click();
++    a.remove();
++  }, true);
++
++  const observer = new MutationObserver(() => unlockGetButtons());
++  if (document.documentElement) {
++    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true });
++  }
++  unlockGetButtons();
++})();
++)JS";
++
++blink::UserAgentOverride BuildEdgeUserAgentOverride(
++    const std::string& major_version,
++    const std::string& full_version) {
++  blink::UserAgentOverride ua_override;
++  ua_override.ua_string_override =
++      shriradhakrishna::extensions::BuildEdgeDesktopUserAgent(major_version);
++
++  blink::UserAgentMetadata metadata;
++  metadata.brand_version_list = {
++      {"Not-A.Brand", "99"},
++      {"Microsoft Edge", major_version},
++      {"Chromium", major_version},
++  };
++  metadata.brand_full_version_list = {
++      {"Not-A.Brand", "99.0.0.0"},
++      {"Microsoft Edge", full_version},
++      {"Chromium", full_version},
++  };
++  metadata.full_version = full_version;
++  metadata.platform = "Windows";
++  metadata.platform_version = "15.0.0";
++  metadata.architecture = "x86";
++  metadata.model = "";
++  metadata.mobile = false;
++  metadata.bitness = "64";
++  metadata.wow64 = false;
++  metadata.form_factors = {blink::kDesktopFormFactor};
++
++  ua_override.ua_metadata_override = metadata;
++  return ua_override;
++}
++
++bool IsEdgeAddonsStorePage(const GURL& url) {
++  return url.SchemeIsHTTPOrHTTPS() &&
++         url.host() == "microsoftedge.microsoft.com" &&
++         base::StartsWith(url.path(), "/addons",
++                          base::CompareCase::INSENSITIVE_ASCII);
++}
++
++}  // namespace
++
++WEB_CONTENTS_USER_DATA_KEY_IMPL(ShriradhakrishnaEdgeAddonsHelper);
++
++ShriradhakrishnaEdgeAddonsHelper::ShriradhakrishnaEdgeAddonsHelper(
++    content::WebContents* web_contents)
++    : content::WebContentsObserver(web_contents),
++      content::WebContentsUserData<ShriradhakrishnaEdgeAddonsHelper>(
++          *web_contents) {}
++
++ShriradhakrishnaEdgeAddonsHelper::~ShriradhakrishnaEdgeAddonsHelper() = default;
++
++void ShriradhakrishnaEdgeAddonsHelper::DidFinishLoad(
++    content::RenderFrameHost* render_frame_host,
++    const GURL& validated_url) {
++  MaybeInjectGetButtonHook(render_frame_host, validated_url);
++}
++
++void ShriradhakrishnaEdgeAddonsHelper::DidFinishNavigation(
++    content::NavigationHandle* navigation_handle) {
++  if (!navigation_handle || !navigation_handle->IsInPrimaryMainFrame() ||
++      !navigation_handle->HasCommitted()) {
++    return;
++  }
++  MaybeInjectGetButtonHook(navigation_handle->GetRenderFrameHost(),
++                           navigation_handle->GetURL());
++}
++
++void ShriradhakrishnaEdgeAddonsHelper::MaybeInjectGetButtonHook(
++    content::RenderFrameHost* rfh,
++    const GURL& url) {
++  if (!rfh || !rfh->IsInPrimaryMainFrame() || !IsEdgeAddonsStorePage(url)) {
++    return;
++  }
++  rfh->ExecuteJavaScriptInIsolatedWorld(
++      base::UTF8ToUTF16(kEdgeAddonsHookJs), base::NullCallback(),
++      kEdgeAddonsIsolatedWorldId);
++}
++
++ShriradhakrishnaEdgeAddonsThrottle::ShriradhakrishnaEdgeAddonsThrottle(
++    content::NavigationThrottleRegistry& registry)
++    : content::NavigationThrottle(registry) {}
++
++ShriradhakrishnaEdgeAddonsThrottle::~ShriradhakrishnaEdgeAddonsThrottle() =
++    default;
++
++// static
++void ShriradhakrishnaEdgeAddonsThrottle::MaybeCreateAndAdd(
++    content::NavigationThrottleRegistry& registry) {
++  content::NavigationHandle& handle = registry.GetNavigationHandle();
++  if (!handle.IsInPrimaryMainFrame()) {
++    return;
++  }
++  registry.AddThrottle(
++      std::make_unique<ShriradhakrishnaEdgeAddonsThrottle>(registry));
++}
++
++content::NavigationThrottle::ThrottleCheckResult
++ShriradhakrishnaEdgeAddonsThrottle::WillStartRequest() {
++  ApplyOrClearEdgeIdentity();
++  return PROCEED;
++}
++
++content::NavigationThrottle::ThrottleCheckResult
++ShriradhakrishnaEdgeAddonsThrottle::WillRedirectRequest() {
++  ApplyOrClearEdgeIdentity();
++  return PROCEED;
++}
++
++const char* ShriradhakrishnaEdgeAddonsThrottle::GetNameForLogging() {
++  return "ShriradhakrishnaEdgeAddonsThrottle";
++}
++
++void ShriradhakrishnaEdgeAddonsThrottle::ApplyOrClearEdgeIdentity() {
++  content::NavigationHandle* handle = navigation_handle();
++  if (!handle || !handle->IsInPrimaryMainFrame()) {
++    return;
++  }
++  content::WebContents* web_contents = handle->GetWebContents();
++  if (!web_contents) {
++    return;
++  }
++
++  const std::string major_version = version_info::GetMajorVersionNumber();
++  const std::string full_version(version_info::GetVersionNumber());
++  const std::string edge_ua =
++      shriradhakrishna::extensions::BuildEdgeDesktopUserAgent(major_version);
++  const GURL& url = handle->GetURL();
++
++  if (url.SchemeIsHTTPOrHTTPS() &&
++      shriradhakrishna::extensions::IsEdgeAddonsHost(url.host())) {
++    web_contents->SetUserAgentOverride(
++        BuildEdgeUserAgentOverride(major_version, full_version),
++        /*override_in_new_tabs=*/false);
++    handle->SetRequestHeader("User-Agent", edge_ua);
++    handle->SetRequestHeader(
++        "Sec-CH-UA",
++        shriradhakrishna::extensions::BuildEdgeSecChUa(major_version));
++    handle->SetRequestHeader(
++        "Sec-CH-UA-Full-Version-List",
++        shriradhakrishna::extensions::BuildEdgeSecChUaFullVersionList(
++            full_version));
++    handle->SetRequestHeader("Sec-CH-UA-Platform", "\"Windows\"");
++    handle->SetRequestHeader("Sec-CH-UA-Mobile", "?0");
++    handle->SetRequestHeader("Sec-CH-UA-Arch", "\"x86\"");
++    handle->SetRequestHeader("Sec-CH-UA-Bitness", "\"64\"");
++    handle->SetRequestHeader("Sec-CH-UA-Platform-Version", "\"15.0.0\"");
++
++    if (IsEdgeAddonsStorePage(url)) {
++      ShriradhakrishnaEdgeAddonsHelper::CreateForWebContents(web_contents);
++    }
++    return;
++  }
++
++  // Strictly scoped: clear only our own Edge Add-ons override when leaving
++  // microsoftedge.microsoft.com / edge.microsoft.com, preserving any manual
++  // Desktop-site override the user enabled on Chrome Web Store or other sites.
++  if (web_contents->GetUserAgentOverride().ua_string_override == edge_ua) {
++    web_contents->SetUserAgentOverride(blink::UserAgentOverride(),
++                                       /*override_in_new_tabs=*/false);
++  }
++}
++
++}  // namespace extensions
+--- a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
++++ b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+@@ -184,6 +184,7 @@
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+ #include "chrome/browser/enterprise/incognito/incognito_navigation_throttle.h"
+ #include "chrome/browser/extensions/chrome_content_browser_client_extensions_part.h"
++#include "chrome/browser/extensions/shriradhakrishna_edge_addons_throttle.h"
+ #include "chrome/browser/extensions/user_script_listener.h"
+ #include "extensions/browser/extension_navigation_throttle.h"
+ #include "extensions/browser/extensions_browser_client.h"
+@@ -393,6 +394,7 @@
+           AreExtensionsDisabledForProfile(profile)) {
+     registry.AddThrottle(
+         std::make_unique<extensions::ExtensionNavigationThrottle>(registry));
++    extensions::ShriradhakrishnaEdgeAddonsThrottle::MaybeCreateAndAdd(registry);
+ 
+     extensions::ExtensionsBrowserClient::Get()
+         ->GetUserScriptListener()
+--- a/chrome/browser/extensions/BUILD.gn
++++ b/chrome/browser/extensions/BUILD.gn
+@@ -456,6 +456,10 @@
+     "updater/extension_updater_factory.h",
+     "updater/extension_updater_switches.cc",
+     "updater/extension_updater_switches.h",
++    "shriradhakrishna_dual_store_bridge.cc",
++    "shriradhakrishna_dual_store_bridge.h",
++    "shriradhakrishna_edge_addons_throttle.cc",
++    "shriradhakrishna_edge_addons_throttle.h",
+     "user_script_listener.cc",
+     "user_script_listener.h",
+     "webstore_reinstaller.cc",
+@@ -628,6 +632,7 @@
+     "//components/update_client:common_impl",
+     "//components/user_prefs",
+     "//components/vector_icons",
++    "//components/version_info",
+     "//content/public/browser",
+     "//extensions/browser",
+     "//extensions/browser:crx_installer",
+@@ -649,6 +654,7 @@
+     "//services/device/public/mojom",
+     "//services/metrics/public/cpp:ukm_builders",
+     "//storage/browser",
++    "//third_party/blink/public/common",
+     "//third_party/zlib/google:zip",
+     "//ui/base/accelerators/global_accelerator_listener",
+     "//ui/base/unowned_user_data",

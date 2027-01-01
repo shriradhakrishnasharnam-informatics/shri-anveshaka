@@ -28,13 +28,55 @@ has_checkpoint_chunks() {
   [[ -d "${dir}" ]] && compgen -G "${dir}/out-release.tar.zst.part-*" >/dev/null
 }
 
+write_effective_args_gn() {
+  local dest="$1"
+  cp -f "${REPO_ROOT}/chromium/args.gn" "${dest}"
+  if [[ "${TARGET_CPU}" != "arm64" ]]; then
+    sed -i "s|^target_cpu = \"arm64\"|target_cpu = \"${TARGET_CPU}\"|" "${dest}"
+  fi
+  # Inject optional Google OAuth build secrets only when non-empty (never logged).
+  python3 - "${dest}" <<'PYEOF'
+import os, pathlib, re, sys
+
+dest = pathlib.Path(sys.argv[1])
+text = dest.read_text(encoding="utf-8")
+
+def gn_escape(val: str) -> str:
+    return val.replace("\\", "\\\\").replace('"', '\\"')
+
+mappings = [
+    ("google_api_key", os.environ.get("GOOGLE_API_KEY", "").strip()),
+    ("google_default_client_id", os.environ.get("GOOGLE_DEFAULT_CLIENT_ID", "").strip()),
+    ("google_default_client_secret", os.environ.get("GOOGLE_DEFAULT_CLIENT_SECRET", "").strip()),
+]
+configured = []
+for gn_key, env_val in mappings:
+    if env_val:
+        replacement = f'{gn_key} = "{gn_escape(env_val)}"'
+        text = re.sub(
+            rf'^{gn_key}\s*=\s*".*"$',
+            lambda _m, rep=replacement: rep,
+            text,
+            flags=re.MULTILINE,
+        )
+        configured.append(gn_key)
+if configured:
+    dest.write_text(text, encoding="utf-8")
+    print(f"     [ok] Applied optional OAuth GN arg(s): {', '.join(configured)}")
+PYEOF
+}
+
 compute_config_hash() {
   {
     echo "TARGET_CPU=${TARGET_CPU}"
     echo "CHROMIUM_VERSION=${CHROMIUM_VERSION}"
+    [[ -n "${GOOGLE_API_KEY:-}" ]] && echo "HAS_GOOGLE_API_KEY=1" || echo "HAS_GOOGLE_API_KEY=0"
+    [[ -n "${GOOGLE_DEFAULT_CLIENT_ID:-}" ]] && echo "HAS_GOOGLE_CLIENT_ID=1" || echo "HAS_GOOGLE_CLIENT_ID=0"
+    [[ -n "${GOOGLE_DEFAULT_CLIENT_SECRET:-}" ]] && echo "HAS_GOOGLE_CLIENT_SECRET=1" || echo "HAS_GOOGLE_CLIENT_SECRET=0"
     sha256sum "${REPO_ROOT}/chromium/chromium.pin" \
               "${REPO_ROOT}/chromium/args.gn" \
-              "${REPO_ROOT}/chromium/apply.sh"
+              "${REPO_ROOT}/chromium/apply.sh" \
+              "${REPO_ROOT}/chromium/patches"/*.patch
   } | sha256sum | awk '{print $1}'
 }
 
@@ -139,10 +181,7 @@ EOF
   sleep 1
 
   mkdir -p "${OUT_DIR}"
-  cp -f "${REPO_ROOT}/chromium/args.gn" "${OUT_DIR}/args.gn"
-  if [[ "${TARGET_CPU}" != "arm64" ]]; then
-    sed -i "s|^target_cpu = \"arm64\"|target_cpu = \"${TARGET_CPU}\"|" "${OUT_DIR}/args.gn"
-  fi
+  write_effective_args_gn "${OUT_DIR}/args.gn"
 
   echo "${src_epoch}" > "${OUT_DIR}/.checkpoint_src_epoch"
   compute_config_hash > "${OUT_DIR}/.checkpoint_config_hash"
@@ -203,10 +242,7 @@ stage_restore_checkpoint() {
     current_hash="$(compute_config_hash)"
     if [[ "${saved_hash}" != "${current_hash}" ]]; then
       local expected_args="${WORK_DIR}/expected-args.gn"
-      cp -f "${REPO_ROOT}/chromium/args.gn" "${expected_args}"
-      if [[ "${TARGET_CPU}" != "arm64" ]]; then
-        sed -i "s|^target_cpu = \"arm64\"|target_cpu = \"${TARGET_CPU}\"|" "${expected_args}"
-      fi
+      write_effective_args_gn "${expected_args}"
       if [[ -f "${OUT_DIR}/args.gn" ]] && cmp -s "${expected_args}" "${OUT_DIR}/args.gn"; then
         rm -f "${expected_args}"
         echo "==> args.gn is unchanged; only apply.sh/resource wiring changed. Refreshing gn gen on restored checkpoint to preserve compiled objects."

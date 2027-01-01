@@ -22,6 +22,11 @@ on:
         required: false
         default: ""
         type: string
+      publish_release:
+        description: "Publish signed APK and SHA256SUMS.txt to GitHub Releases"
+        required: false
+        default: true
+        type: boolean
   workflow_call:
     inputs:
       stage:
@@ -36,6 +41,10 @@ on:
         required: false
         default: ""
         type: string
+      publish_release:
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -91,6 +100,10 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Stage 1 — Fetch Chromium Desktop-Android, apply patches & gn gen
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GOOGLE_DEFAULT_CLIENT_ID: ${{ secrets.GOOGLE_DEFAULT_CLIENT_ID }}
+          GOOGLE_DEFAULT_CLIENT_SECRET: ${{ secrets.GOOGLE_DEFAULT_CLIENT_SECRET }}
         run: |
           bash chromium/ci/stage.sh fetch
           if [[ -d "${CHROMIUM_WORK_DIR}/checkpoint" ]]; then
@@ -130,7 +143,8 @@ jobs:
             --ref "${GITHUB_REF_NAME}" \
             -f stage="${NEXT_STAGE}" \
             -f target_cpu="${TARGET_CPU}" \
-            -f checkpoint_run_id="${GITHUB_RUN_ID}"
+            -f checkpoint_run_id="${GITHUB_RUN_ID}" \
+            -f publish_release="${{ inputs.publish_release }}"
 
       - name: Zipalign, sign APK & generate SHA256SUMS.txt
         if: steps.compile.outputs.BUILD_COMPLETE == 'true'
@@ -153,7 +167,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release v${{ steps.pin.outputs.version }}
-        if: steps.compile.outputs.BUILD_COMPLETE == 'true'
+        if: steps.compile.outputs.BUILD_COMPLETE == 'true' && inputs.publish_release != false
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.pin.outputs.version }}
@@ -166,9 +180,11 @@ jobs:
           body: |
             **Shriradhakrishna Anveshaka (`श्रीराधाकृष्ण अन्वेषक | श्रीराधाकृष्ण-अन्वेषकः`)** — built on upstream **Chromium Desktop-Android `${{ steps.pin.outputs.version }}`** (`is_desktop_android = true`).
 
+            - **Fix:** Eliminated crash on **Add account to device** across FRE, Settings, and Account Picker with defensive Android `AccountManager`, `Settings.ACTION_ADD_ACCOUNT`, and `https://accounts.google.com/` web sign-in fallback *(web Google sign-in works natively across Gmail, Drive, YouTube, and Search; browser-level Chrome Sync servers require Google-authorized OAuth build secrets)*
+            - **Fix:** Full native **Microsoft Edge Add-ons** (`microsoftedge.microsoft.com/addons`) compatibility — site-scoped Desktop Edge User-Agent & Client Hints, unlocked **Get** button, direct `edge.microsoft.com/extensionwebstorebase/v1/crx` native `CrxInstaller` install, and `InstallVerifier` whitelist *(zero impact on Chrome Web Store or other websites)*
             - Native **full Shriradhakrishna DevTools** (split-screen on tablets, dedicated tab on phones)
             - Native **Chrome Web Store + Microsoft Edge Add-ons** (`.crx` / `.zip` / unpacked)
-            - Pinned **Shriradhakrishna Sarvam** portal & built-in default **Shriradhakrishna Anveshaka** wallpaper below the AGPLv3 attribution block
+            - Pinned **Shriradhakrishna Sarvam** portal & seamless transparent **Shriradhakrishna** wallpaper
             - Hardened privacy defaults, zero telemetry, 1-tap Session Purge
             - Verify integrity locally using `SHA256SUMS.txt` or the [Web Companion PWA](https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-anveshaka/)
 

@@ -30,7 +30,12 @@ treat_warnings_as_errors = false
 proprietary_codecs = true
 ffmpeg_branding = "Chrome"
 
-# Zero Google telemetry, reporting, or proprietary API keys
+# Zero telemetry, reporting, or hardcoded API keys by default.
+# Web Google sign-in (Gmail, Drive, YouTube, Search) works natively with empty keys.
+# Browser-level Google Sync servers require Google-authorized OAuth credentials;
+# optional CI secrets (GOOGLE_API_KEY, GOOGLE_DEFAULT_CLIENT_ID,
+# GOOGLE_DEFAULT_CLIENT_SECRET) are injected into out/Release/args.gn by
+# chromium/ci/stage.sh strictly when non-empty.
 google_api_key = ""
 google_default_client_id = ""
 google_default_client_secret = ""
